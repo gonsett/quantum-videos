@@ -21,7 +21,7 @@ jobs:
         run: |
           cd corto
           ../blender/blender -b --python blender/build.py -- --tex tex --frames pantalla --typing screen/typing.json --out escena.blend 2>&1 | grep -E "ESCENA|rror"
-          F=$(python3 -c "L=[f for f in range(1,431) if not 223<=f<=294]; print(','.join(str(f) for k,f in enumerate(L) if k%20==${{ matrix.i }}))")
+          F=$(python3 -c "L=list(range(223,295))+list(range(431,541)); print(','.join(str(f) for k,f in enumerate(L) if k%20==${{ matrix.i }}))")
           inicio=$(date +%s)
           ../blender/blender -b escena.blend --python blender/render.py -- --frames $F --pct 50 --samples 12 --gpu CPU --out ../render/f_ 2>&1 | grep -E "CUADRO|rror"
           echo "segundos: $(( $(date +%s) - inicio ))"
