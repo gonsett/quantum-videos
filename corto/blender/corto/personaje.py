@@ -23,7 +23,7 @@ def _paleta():
         'fade': _mix(hair, skin, 0.45), 'shirt': srgb(P['remera'])[:3], 'pants': srgb(P['pantalon'])[:3],
         'shoe': srgb(P['zapatillas'])[:3], 'accent': srgb(CFG['marca']['acento'])[:3],
         'silver': srgb('#C4C6CB')[:3], 'teeth': srgb('#F4F2EA')[:3], 'mouth': srgb('#6E2320')[:3],
-        'tat': srgb('#2A2C33')[:3], 'frame': srgb('#0C0C0D')[:3],
+        'tat': srgb('#2A2C33')[:3], 'frame': srgb('#0C0C0D')[:3], 'blush': srgb('#E8908E')[:3], 'lips': srgb('#B8344A')[:3],
     }
 
 
@@ -91,14 +91,14 @@ def head_voxels():
                 v[0] = 'mouth'
         for x in _centers(16):
             for y in (2.5, 3.5, 4.5, 5.5, 6.5, 7.0):
-                largo = 9 + int(_hash('pl', x, y) * 3) - (2 if abs(x) > 6.5 else 0)
+                largo = 8 + int(_hash('pl', x, y) * 3) - (1 if abs(x) > 6.5 else 0)
                 for k in range(largo):
                     zz = 4.5 - k
                     if (x, y, zz) not in vox:
                         vox[(x, y, zz)] = ['hair', 0.0]
         for sx in (-7.5, 7.5):
             for y in (-3.5, -2.5, -1.5, -0.5, 0.5, 1.5):
-                for z in range(-3, 13):
+                for z in range(-2, 13):
                     if (sx, y, z + 0.5) not in vox:
                         vox[(sx, y, z + 0.5)] = ['hair', 0.0]
     rnd = random.Random(7)
@@ -109,8 +109,19 @@ def head_voxels():
             vox[(x, y, 15.5 + i)] = ['hair', 0.0]
     for (x, z), yf in list(front.items()):
         zi = int(z)
-        if zi in (5, 6) and abs(x) <= 0.5:
+        if zi == 5 and abs(x) <= 0.5:
             vox[(x, yf - 1, z)] = ['skin_d', 0.0]
+        if P.get('pelo_largo'):
+            # cara de muñeca: ojos grandes con brillo, pestaña afuera, rubor rosa y sonrisa hacia arriba
+            if zi in (7, 8) and 2.5 <= abs(x) <= 3.5:
+                vox[(x, yf - 0.2, z)] = ['teeth' if (zi == 8 and abs(x) == 2.5) else 'frame', 0.0]
+            if zi == 8 and abs(x) == 4.5:
+                vox[(x, yf - 0.2, z)] = ['frame', 0.0]
+            if zi == 6 and 3.5 <= abs(x) <= 4.5:
+                vox[(x, yf - 0.2, z)] = ['blush', 0.0]
+            if (zi == 3 and abs(x) <= 1.5) or (zi == 4 and abs(x) == 2.5):
+                vox[(x, yf - 0.2, z)] = ['lips', 0.0]
+            continue
         if not P['anteojos']:
             if zi == 8 and 2.5 <= abs(x) <= 3.5:
                 vox[(x, yf, z)] = ['frame', 0.0]          # ojos

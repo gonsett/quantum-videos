@@ -1,4 +1,6 @@
-"""Prueba Velada, 3 s: de noche, la muñequita salta sobre Enter, la pantalla muestra lo que es suyo y saluda."""
+"""Gancho Velada, 3 s: de noche la muñequita mira la pantalla contar hasta 4.820, gira a cámara y festeja con un salto."""
+import math
+import bpy
 from corto import anim, kb_layout as kb, laptop as lp, lighting, personaje, props, room
 from corto.common import FRAMES
 
@@ -19,6 +21,15 @@ def escena(tex_dir, frames_dir):
     props.plant((-1.18, 0.62, 0.0))
     props.shelf((origin[0] - 0.02, rm['wall_y'] - 0.10, 2.16))
     rig = personaje.build()
+    # luz de cara: suave y cálida, desde el lado de la cámara, para que se le vean ojos y sonrisa
+    palm = (origin[0] + 0.108, origin[1] - 0.066, top + lap['top_z'] - top + 0.03)
+    for nom, pos, w, col, size in (('Cara', (origin[0] + 0.05, origin[1] - 0.26, top + 0.15), 1.3, (1.0, 0.82, 0.66), 0.18),
+                                   ('Borde', (origin[0] - 0.02, origin[1] + 0.05, top + 0.14), 0.9, (1.0, 0.45, 0.55), 0.10)):
+        ld = bpy.data.lights.new(nom, 'AREA'); ld.energy = w; ld.color = col; ld.size = size
+        ob = bpy.data.objects.new(nom, ld); bpy.context.scene.collection.objects.link(ob); ob.location = pos
+        ob.visible_glossy = False  # que no se refleje como un cuadro blanco en la pantalla
+        d = [palm[i] - pos[i] for i in range(3)]
+        ob.rotation_euler = (math.atan2(math.hypot(d[0], d[1]), -d[2]), 0, math.atan2(d[1], d[0]) + math.pi / 2)
     return {'origin': origin, 'laptop': lap, 'lamp': lamp, 'rig': rig, 'actor_mat': rig['mat']}
 
 
@@ -27,28 +38,27 @@ def animar(e, typing_path):
     a = anim.Actor(e['rig'])
     top = oz + lap['top_z']
     palm = (ox + 0.108, oy - 0.066, top)
-    ret = next(k for k in kb.keys() if k['id'] == 'return')
-    enter = (ox + ret['x'], oy + lap['kb_y'] + ret['y'], lap['key_z'] + oz + lp.KEY_H)
-    a.full(1, palm, 180, head=(-12, 0, 0))
-    a.pose(6, head=(-14, 0, 4))
-    land = a.hop(8, palm, enter, height=0.05, air=9, yaw=180)
-    lp.press(lap['keys']['return'], land, lap['key_z'], hold=6, depth=0.0015)
-    a.place(land + 1, (enter[0], enter[1], enter[2] - 0.0015))
-    a.place(land + 6, (enter[0], enter[1], enter[2] - 0.0015))
-    a.pose(land + 6, head=(8, 0, 0))
-    back = a.hop(land + 8, enter, palm, height=0.035, air=8, yaw=180)
-    a.place(back + 3, palm, yaw=180)
-    a.place(back + 12, palm, yaw=360)
-    a.pose(back + 12)
-    for i, f in enumerate(range(back + 16, FRAMES + 1, 6)):
-        a.pose(f, arm_l=(10, 150 if i % 2 else 120), head=(0, 5 if i % 2 else -3, 0))
+    CAM = -10  # de frente a cámara
+    # 1-12: de frente, la cabeza girada mirando el número que sube
+    a.full(1, palm, CAM, head=(-10, 0, 55), arm_l=(-8, 10), arm_r=(-8, 10))
+    a.pose(10, head=(-12, 4, 60), arm_l=(-8, 12), arm_r=(-8, 12))
+    # 14: se da vuelta hacia nosotras, sorprendida
+    a.pose(14, head=(6, -4, 0), arm_l=(30, 40), arm_r=(30, 40), lean=-4)
+    # 18-30: salto de festejo, cae justo cuando el número llega a 4.820
+    land = a.hop(20, palm, palm, height=0.045, air=10, yaw=CAM, arms=165, settle=False)
+    # festejo: brazos arriba, rebotes chicos y saludo
+    for i, f in enumerate(range(land + 3, 73, 5)):
+        up = i % 2
+        a.pose(f, arm_l=(10, 160 if up else 140), arm_r=(10, 140 if up else 160), head=(8, 6 if up else -6, 0), lean=-3)
+        a.place(f, (palm[0], palm[1], palm[2] + (0.006 if up else 0.0)))
+    a.place(72, palm, yaw=CAM)
 
 
 def tomas(e):
     ox, oy, oz = e['origin']
     return [
-        dict(nombre='T01_enter', desde=1, hasta=FRAMES, lente=40, f=4.0,
-             claves=[(1, (ox + 0.330, oy - 0.380, oz + 0.150), (ox + 0.060, oy + 0.020, oz + 0.085)),
-                     (FRAMES, (ox + 0.270, oy - 0.320, oz + 0.125), (ox + 0.060, oy + 0.010, oz + 0.075))],
+        dict(nombre='T01_gancho', desde=1, hasta=FRAMES, lente=42, f=5.6,
+             claves=[(1, (ox + 0.040, oy - 0.530, oz + 0.160), (ox + 0.052, oy - 0.010, oz + 0.074)),
+                     (FRAMES, (ox + 0.048, oy - 0.455, oz + 0.142), (ox + 0.058, oy - 0.030, oz + 0.070))],
              foco='objetivo'),
     ]
