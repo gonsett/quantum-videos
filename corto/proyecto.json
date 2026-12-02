@@ -1,0 +1,72 @@
+{
+  "nombre": "velada-prueba-muñequita",
+  "formato": "vertical",
+  "ancho": 1080,
+  "alto": 1920,
+  "fps": 24,
+  "cuadros": 72,
+  "marca": {
+    "acento": "#D4AF6A",
+    "pared": "#3B1626",
+    "fondo_pantalla": "#120609",
+    "logo": "",
+    "fuente_titulos": "",
+    "fuente_texto": ""
+  },
+  "personaje": {
+    "piel": "#E9B791",
+    "pelo": "#2B160F",
+    "remera": "#6E1B33",
+    "pantalon": "#1A0B10",
+    "zapatillas": "#D4AF6A",
+    "barba": false,
+    "anteojos": false,
+    "anteojos_brillan": false,
+    "detalle_remera": true,
+    "cadena": false,
+    "tatuajes": false,
+    "pelo_largo": true
+  },
+  "pantalla": {
+    "titulo_ventana": "Mi asistente",
+    "saludo": "Buenas tardes",
+    "ayuda": "Qué armamos hoy?",
+    "texto": "Armá el sistema que responde a mis clientes.",
+    "escribe_desde": 80,
+    "escribe_hasta": 138,
+    "envia": 160,
+    "tareas": [
+      "Leer los mensajes",
+      "Responder",
+      "Agendar",
+      "Avisar"
+    ],
+    "trabaja_hasta": 228,
+    "final": "Listo."
+  },
+  "titulos": [
+    {
+      "texto": "Le dejé un pedido\nantes de irme.",
+      "desde": 0.0,
+      "hasta": 3.0
+    },
+    {
+      "texto": "Esto lo armó\nClaude Code.",
+      "acento": "El video también.",
+      "desde": 7.2,
+      "hasta": 10.0
+    }
+  ],
+  "sonido": {
+    "musica": "",
+    "volumen_musica": 0.9,
+    "efectos": []
+  },
+  "render": {
+    "muestras": 48
+  },
+  "granja": {
+    "prefijo": "corto",
+    "max_maquinas": 2
+  }
+}
