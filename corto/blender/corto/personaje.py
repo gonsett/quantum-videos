@@ -114,8 +114,8 @@ def head_voxels():
         if P.get('pelo_largo'):
             # cara de muñeca: ojos grandes con brillo, pestaña afuera, rubor rosa y sonrisa hacia arriba
             if zi in (7, 8) and 2.5 <= abs(x) <= 3.5:
-                vox[(x, yf - 0.2, z)] = ['teeth' if (zi == 8 and abs(x) == 2.5) else 'frame', 0.0]
-            if zi == 8 and abs(x) == 4.5:
+                vox[(x, yf - 0.2, z)] = ['teeth' if (zi == 8 and abs(x) == 3.5) else 'frame', 0.0]
+            if zi == 7 and abs(x) == 4.5:
                 vox[(x, yf - 0.2, z)] = ['frame', 0.0]
             if zi == 6 and 3.5 <= abs(x) <= 4.5:
                 vox[(x, yf - 0.2, z)] = ['blush', 0.0]
