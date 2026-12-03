@@ -1,4 +1,4 @@
-name: Portada Velada shopping
+name: Portada Velada te llego menos
 on:
   push:
     branches: [render-velada-portada]
@@ -15,10 +15,10 @@ jobs:
         id: cb
         with: { path: blender, key: blender-4.5.3-linux }
       - if: steps.cb.outputs.cache-hit != 'true'
-        run: curl -sL --retry 5 --retry-all-errors https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz | tar xJ && mv blender-4.5.3-linux-x64 blender
+        run: curl -sL -f --retry 5 --retry-all-errors https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz | tar xJ && mv blender-4.5.3-linux-x64 blender
       - run: sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 libegl1 > /dev/null
       - name: Render
         run: |
-          mkdir -p render && ./blender/blender -b shopping-nube.blend --python portada.py -- 200 ${{ matrix.i }} 10 $PWD/render/p_${{ matrix.i }}.png 2>&1 | grep -E "LISTO|rror"
+          mkdir -p render && ./blender/blender -b menos-nube.blend --python portada.py -- 330 ${{ matrix.i }} 10 $PWD/render/p_${{ matrix.i }}.png 2>&1 | grep -E "LISTO|rror"
       - uses: actions/upload-artifact@v5
         with: { name: "t${{ matrix.i }}", path: render/*.png, retention-days: 2, compression-level: 0 }
