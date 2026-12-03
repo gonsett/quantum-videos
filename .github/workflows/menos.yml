@@ -1,0 +1,28 @@
+name: Reel Velada 03 te llego menos
+on:
+  push:
+    branches: [render-velada-03]
+jobs:
+  tramo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: cb
+        with: { path: blender, key: blender-4.5.3-linux }
+      - if: steps.cb.outputs.cache-hit != 'true'
+        run: curl -sL --retry 5 --retry-delay 5 https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz | tar xJ && mv blender-4.5.3-linux-x64 blender
+      - run: sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 libegl1 > /dev/null
+      - name: Render
+        run: |
+          set -a; . ./modo.env; set +a
+          F=$(python3 -c "fs=list(range(1,841,$PASO)); print(','.join(str(f) for k,f in enumerate(fs) if k%20==${{ matrix.i }}))")
+          inicio=$(date +%s)
+          ./blender/blender -b menos-nube.blend --python render.py -- $F render/f_ 2>&1 | grep -E "CUADRO|rror"
+          echo "segundos: $(( $(date +%s) - inicio ))"
+      - uses: actions/upload-artifact@v5
+        with: { name: "t${{ matrix.i }}", path: render/*, retention-days: 2, compression-level: 0 }
