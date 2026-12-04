@@ -173,7 +173,7 @@ def pasto():
     tc = [n for n in N_ if n.bl_idname == 'ShaderNodeTexCoord'][0]
     no = N_.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 0.025; no.inputs['Detail'].default_value = 3
     L.new(tc.outputs['Object'], no.inputs['Vector'])
-    cr = N_.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (0.42, 0.62, 0.24, 1)
+    cr = N_.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (0.34, 0.54, 0.2, 1)
     cr.color_ramp.elements[1].color = (0.66, 0.86, 0.38, 1)
     L.new(no.outputs['Fac'], cr.inputs['Fac']); L.new(cr.outputs['Color'], mx.inputs['B'])
     return m
@@ -187,7 +187,7 @@ pbr('revoque_calido', 'white_plaster_02', 2.0, (0.86, 0.80, 0.72), bump=0.12)
 pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
 pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
 pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), bump=0.05)
-pbr('deck', 'wood_floor_deck', 2.0, (0.85, 0.72, 0.6), bump=0.2)
+pbr('deck', 'wood_floor_deck', 2.0, (0.66, 0.58, 0.5), bump=0.2)
 pbr('teja', 'grey_roof_tiles', 2.2, (0.72, 0.7, 0.68), bump=0.4)
 pbr('hormigon', 'smooth_concrete_floor', 2.5, (0.97, 0.96, 0.93), rug=0.42, bump=0.06)
 pbr('porcelanato', 'large_grey_tiles', 2.4, (0.95, 0.93, 0.9), bump=0.05)
