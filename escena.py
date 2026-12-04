@@ -16,6 +16,7 @@ PCT = int(arg('--pct', '100'))
 MUESTRAS = int(arg('--muestras', '96'))
 POLI = arg('--poligonos')
 GUARDA = arg('--blend')
+PANO = arg('--pano')   # p. ej. 8A: panorámica 360 desde el estar de esa unidad
 random.seed(7)
 
 # ---------------------------------------------------------------- base
@@ -293,6 +294,47 @@ def poner(mid, x, y, z=0.0, rot=None, alto=None, escala=1.0):
     k = (alto / h) if alto else escala; e.scale = (k, k, k)
     S.collection.objects.link(e); return e
 
+def amueblar(sx, sy, z0, z1):
+    """Estar comedor de la unidad de la panorámica, con muebles reales de Poly Haven."""
+    def P(mid, x, y, z=None, rot=0.0, alto=None, escala=1.0):
+        # rot en coordenadas locales de la unidad; se espeja según el cuadrante
+        r = rot if sx > 0 else math.pi - rot
+        r = r if sy > 0 else -r
+        return poner(mid, sx * x, sy * y, z0 if z is None else z, r, alto, escala)
+    # tabiques del estar: dormitorios al costado, suite y pasillo atrás
+    inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z1, 'revoque')
+    inter.caja(*sorted((sx * 4.5, sx * (GX - 0.1))), *sorted((sy * 5.28, sy * 5.4)), z0, z1, 'revoque')
+    inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * 6.6)), z0, z0 + 0.0, 'revoque')
+    # zócalo de roble
+    inter.caja(*sorted((sx * 8.0, sx * 8.03)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z0 + 0.08, 'roble')
+    inter.caja(*sorted((sx * 8.0, sx * (GX - 0.1))), *sorted((sy * 5.4, sy * 5.43)), z0, z0 + 0.08, 'roble')
+    # living hacia la esquina vidriada
+    P('sofa_03', 12.2, 6.5, rot=0.0)
+    P('modern_coffee_table_01', 12.2, 7.9, rot=0.0)
+    P('modern_arm_chair_01', 10.2, 8.4, rot=-math.pi / 2)
+    P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75)
+    P('side_table_01', 13.9, 6.3)
+    P('pachira_aquatica_01', 14.3, 5.95, alto=2.1)
+    P('potted_plant_02', 14.4, 10.4, alto=1.3)
+    # comedor junto al tabique
+    P('dining_table', 9.4, 9.6, rot=math.pi / 2)
+    for (x, y, r) in ((8.95, 9.0, -math.pi / 2), (8.95, 10.2, -math.pi / 2), (9.85, 9.0, math.pi / 2), (9.85, 10.2, math.pi / 2)):
+        P('dining_chair_02', x, y, rot=r)
+    P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7)
+    P('modern_wooden_cabinet', 8.35, 7.4, rot=math.pi / 2)
+    P('potted_plant_01', 8.5, 6.0, alto=0.9)
+    # balcón
+    P('outdoor_table_chair_set_01', 11.5, GY + 1.1, z=zp(PF), rot=0.0)
+    for k in range(3):
+        P('planter_box_01', GX + 1.4, 2.5 + k * 2.6, z=zp(PF), rot=math.pi / 2)
+    # luz cálida suave de cielorraso para equilibrar con el exterior
+    ld = bpy.data.lights.new('estar', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 5.5; ld.size_y = 4.0
+    ld.energy = 260; ld.color = (1.0, 0.86, 0.7)
+    lo = bpy.data.objects.new('estar', ld); lo.location = (sx * 11.5, sy * 8.2, z1 - 0.05); S.collection.objects.link(lo)
+
+PF = int(PANO[:-1]) if PANO else 0
+PU = PANO[-1] if PANO else ''
+
 ARBOLES = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', 'tree_small_02']
 def arbol(x, y, alto=None, cual=None):
     m = cual or random.choice(ARBOLES)
@@ -357,6 +399,8 @@ for f in range(1, PISOS + 1):
                 else:
                     c = sx * random.uniform(1.5 + ancho / 2, GX - ancho / 2 - 0.3); y = sy * (GY - 0.35)
                     cort.caja(c - ancho / 2, c + ancho / 2, y - 0.02, y + 0.02, z0 + 0.05, z1 - 0.05, 'cortina')
+        if PANO and f == PF and u == PU:
+            amueblar(sx, sy, z0, z1); continue
         # muebles reales en algunas unidades, mirando a la ventana
         if random.random() < 0.6:
             mx_ = sx * random.uniform(5, 11); my_ = sy * (GY - 2.6)
@@ -598,6 +642,21 @@ ct.links.new(mx.outputs[0], co.inputs[0])
 if GUARDA:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(GUARDA))
 os.makedirs(OUT, exist_ok=True)
+if PANO:
+    sxp, syp = UNIDADES[PU]
+    cam.constraints.clear()
+    cd.type = 'PANO'
+    try:
+        cd.panorama_type = 'EQUIRECTANGULAR'
+    except Exception:
+        S.cycles.panorama_type = 'EQUIRECTANGULAR'
+    cam.location = (sxp * 11.2, syp * 8.3, zp(PF) + 1.55)
+    # el centro de la imagen mira a la esquina vidriada
+    cam.rotation_euler = (math.pi / 2, 0, math.atan2(syp * (GY - 8.3), sxp * (GX - 11.2)) - math.pi / 2)
+    S.render.resolution_x = 4096; S.render.resolution_y = 2048; S.render.resolution_percentage = 100
+    t0 = time.time(); S.render.filepath = os.path.join(OUT, f'pano-{PANO}.jpg')
+    bpy.ops.render.render(write_still=True); print(f'PANO {PANO} en {time.time() - t0:.1f} s', flush=True)
+    sys.exit(0)
 for i in CUADROS:
     t0 = time.time(); poner_cam(i); S.render.filepath = os.path.join(OUT, f'c{i:03d}.jpg')
     bpy.ops.render.render(write_still=True); print(f'CUADRO {i} en {time.time() - t0:.1f} s', flush=True)

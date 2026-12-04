@@ -13,8 +13,11 @@ jobs:
         run: |
           python3 - <<'PY' >> $GITHUB_OUTPUT
           import json; c=json.load(open('params.json'))
-          fr=c['cuadros']; maq=min(c.get('maquinas',20),len(fr))
-          print('m='+json.dumps([','.join(str(f) for k,f in enumerate(fr) if k%maq==i) for i in range(maq)]))
+          if c.get('pano'):
+              print('m='+json.dumps(['pano-'+x for x in c['pano']]))
+          else:
+              fr=c['cuadros']; maq=min(c.get('maquinas',20),len(fr))
+              print('m='+json.dumps([','.join(str(f) for k,f in enumerate(fr) if k%maq==i) for i in range(maq)]))
           PY
   tramo:
     needs: plan
@@ -39,6 +42,11 @@ jobs:
           P=$(python3 -c "import json;c=json.load(open('params.json'));print(c['pct'],c['muestras'],c.get('n',72))")
           set -- $P
           EXTRA=""
+          M="${{ matrix.cuadros }}"
+          if [[ "$M" == pano-* ]]; then
+            ./blender/blender -b --python escena.py -- --assets assets --out render/ --pano "${M#pano-}" --muestras $2 2>&1 | grep -vE "^Fra:|Sample|Synchroniz|Updating|Loading render kernels|Rendering|Remaining" | tail -80
+            ls -la render; exit 0
+          fi
           if [[ "${{ matrix.cuadros }}" == "${{ fromJson(needs.plan.outputs.m)[0] }}" ]]; then EXTRA="--poligonos render/poligonos.json"; fi
           ./blender/blender -b --python escena.py -- --assets assets --out render/ --cuadros "${{ matrix.cuadros }}" --pct $1 --muestras $2 --n $3 $EXTRA 2>&1 | grep -vE "^Fra:|Sample|Synchroniz|Updating|Loading render kernels|Rendering|Remaining" | tail -80
           ls -la render | head
