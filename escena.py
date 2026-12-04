@@ -167,21 +167,21 @@ def agua():
     MAT['agua'] = m; return m
 
 def pasto():
-    m = pbr('pasto', 'leafy_grass', 2.6, (0.78, 0.86, 0.62), bump=0.4)
+    m = pbr('pasto', 'leafy_grass', 2.6, (0.8, 0.95, 0.62), bump=0.4)
     nt = m.node_tree; N_ = nt.nodes; L = nt.links
     mx = [n for n in N_ if n.bl_idname == 'ShaderNodeMix'][0]
     tc = [n for n in N_ if n.bl_idname == 'ShaderNodeTexCoord'][0]
     no = N_.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 0.025; no.inputs['Detail'].default_value = 3
     L.new(tc.outputs['Object'], no.inputs['Vector'])
-    cr = N_.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (0.62, 0.68, 0.42, 1)
-    cr.color_ramp.elements[1].color = (0.95, 1.0, 0.78, 1)
+    cr = N_.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (0.42, 0.62, 0.24, 1)
+    cr.color_ramp.elements[1].color = (0.66, 0.86, 0.38, 1)
     L.new(no.outputs['Fac'], cr.inputs['Fac']); L.new(cr.outputs['Color'], mx.inputs['B'])
     return m
 
 pasto()
 pbr('asfalto', 'asphalt_02', 3.0, (0.55, 0.55, 0.56), bump=0.2)
 pbr('vereda', 'concrete_pavement', 2.0, (0.92, 0.9, 0.86), bump=0.2)
-pbr('adoquin', 'rectangular_paving', 2.2, (0.95, 0.92, 0.88), bump=0.3)
+pbr('adoquin', 'rectangular_paving', 2.2, (0.82, 0.81, 0.79), bump=0.3)
 pbr('revoque', 'white_plaster_02', 2.0, (0.93, 0.91, 0.87), bump=0.12)
 pbr('revoque_calido', 'white_plaster_02', 2.0, (0.86, 0.80, 0.72), bump=0.12)
 pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
@@ -369,8 +369,8 @@ for f in range(1, PISOS + 1):
         if random.random() < 0.5:
             poner(random.choice(['potted_plant_04', 'planter_box_01']), sx * (GX + 1.4), sy * random.uniform(2, GY), zp(f), None)
 # aletas de piedra que separan las unidades, de PB a la azotea
-for (x0, x1, y0, y1) in ((-0.22, 0.22, GY, SY + 0.05), (-0.22, 0.22, -SY - 0.05, -GY), (GX, SX + 0.05, -0.22, 0.22), (-SX - 0.05, -GX, -0.22, 0.22)):
-    t.caja(x0, x1, y0, y1, 0.0, zp(11) + 1.3, 'piedra')
+for (x0, x1, y0, y1) in ((-0.45, 0.45, GY, SY + 0.25), (-0.45, 0.45, -SY - 0.25, -GY), (GX, SX + 0.25, -0.45, 0.45), (-SX - 0.25, -GX, -0.45, 0.45)):
+    t.caja(x0, x1, y0, y1, 0.0, zp(11) + 0.6, 'piedra')
 # planta baja: hall de doble altura retirado, columnas de piedra
 vd.cinta([(GX - 1.2, -GY + 1.2), (GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-GX + 1.2, -GY + 1.2)], 0.15, PB - LOSA - 0.03, 'vidrio')
 for (x, y) in ((GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-GX + 1.2, -GY + 1.2), (GX - 1.2, -GY + 1.2)):
@@ -402,13 +402,14 @@ for k in range(6):
 
 # ---------------------------------------------------------------- terreno, plaza, laguna, calles
 g = Malla()
-g.caja(-2500, 2500, -2500, 2500, -0.6, -0.02, 'pasto')
+g.caja(-2500, 2500, -2500, 30, -0.6, -0.02, 'pasto')
+g.caja(-2500, 2500, 610, 2500, -0.6, -0.02, 'pasto')
+g.caja(-2500, -1400, 30, 610, -0.6, -0.02, 'pasto'); g.caja(1400, 2500, 30, 610, -0.6, -0.02, 'pasto')
+g.caja(-2500, 2500, 20, 2500, -0.9, -0.38, 'agua')
 # plaza de acceso y senderos
-g.caja(-34, 34, -40, 34, -0.02, 0.0, 'adoquin')
-for (x0, x1, y0, y1) in ((-30, -18, -34, -18), (18, 30, -34, -18), (-30, -18, 16, 30), (18, 30, 16, 30), (-30, 30, -38, -36)):
-    g.caja(x0, x1, y0, y1, 0.0, 0.03, 'pasto')
-for (x0, x1, y0, y1) in ((-30, -18, -34, -18), (18, 30, -34, -18), (-30, -18, 16, 30), (18, 30, 16, 30)):
-    g.cinta([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -0.02, 0.08, 'cordon')
+g.caja(-22, 22, -19, 19, -0.02, 0.0, 'adoquin')
+g.caja(-4.5, 4.5, -44, -19, -0.02, 0.0, 'adoquin'); g.caja(-3, 3, 19, 36, -0.02, 0.0, 'adoquin')
+g.cinta([(-22, -19), (22, -19), (22, 19), (-22, 19)], -0.02, 0.06, 'cordon')
 # muelle de madera hacia la laguna
 g.caja(-2.2, 2.2, 34, 62, 0.25, 0.45, 'deck')
 for k in range(8):
@@ -416,7 +417,7 @@ for k in range(8):
 # laguna al norte, costa ondulada con borde de piedra
 costa = [(x, 38 + 4 * math.sin(x / 37.0) + 2.5 * math.sin(x / 13.0 + 1)) for x in range(-1400, 1401, 8)]
 lag = [(1400, 1500), (-1400, 1500)] + costa[::-1]
-g.prisma([(x, y) for x, y in reversed(lag)], -0.35, -0.3, 'agua')
+g.prisma([(-1400, 30), (1400, 30)] + costa[::-1], -0.6, -0.02, 'pasto')
 g.cinta(costa, -0.6, 0.12, 'piedra_borde', cerrada=False)
 g.prisma(costa[::-1] + [(-1400, 30), (1400, 30)][::-1], -0.02, 0.0, 'pasto') if False else None
 # costanera: sendero junto al agua
@@ -508,7 +509,10 @@ for (x, y) in ((-24, -26), (24, -26), (-24, 23), (24, 23), (-30, -6), (30, 6), (
     arbol(x, y, random.uniform(8, 11), random.choice(['jacaranda_tree', 'island_tree_01']))
 for k in range(26):
     x = -32 + k * 2.55
-    poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), x, -38.8, 0, None, random.uniform(0.9, 1.3))
+    if abs(x) > 5.5: poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), x, -38.8, 0, None, random.uniform(0.9, 1.3))
+for y in range(-42, -20, 3):
+    for sx in (-6.2, 6.2):
+        poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), sx, y, 0, None, random.uniform(0.8, 1.1))
 for (x, y) in ((-20, -42), (-8, -42), (8, -42), (20, -42), (-35, 28), (35, 28), (-35, -10), (35, -10)):
     poner('street_lamp_01', x, y, 0, 0 if y < 0 else math.pi, 4.5)
 poner('modular_street_seating', -14, -30, 0, 0); poner('modular_street_seating', 14, -30, 0, math.pi)
@@ -579,16 +583,16 @@ def poligonos():
     return salida
 
 if POLI:
-    d = poligonos(); json.dump(d, open(POLI, 'w')); print('POLIGONOS listos', POLI); sys.exit(0) if not CUADROS else None
+    d = poligonos(); os.makedirs(os.path.dirname(os.path.abspath(POLI)), exist_ok=True); json.dump(d, open(POLI, 'w')); print('POLIGONOS listos', POLI); sys.exit(0) if not CUADROS else None
 
 # ---------------------------------------------------------------- composición: bruma de distancia
 S.view_layers[0].use_pass_mist = True
 S.use_nodes = True; ct = S.node_tree; ct.nodes.clear()
 rl = ct.nodes.new('CompositorNodeRLayers'); co = ct.nodes.new('CompositorNodeComposite')
 mx = ct.nodes.new('CompositorNodeMixRGB'); mx.blend_type = 'MIX'
-mm = ct.nodes.new('CompositorNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = 0.55
+mm = ct.nodes.new('CompositorNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = 0.3
 ct.links.new(rl.outputs['Mist'], mm.inputs[0]); ct.links.new(mm.outputs[0], mx.inputs[0])
-ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.78, 0.80, 0.82, 1)
+ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.70, 0.78, 0.86, 1)
 ct.links.new(mx.outputs[0], co.inputs[0])
 
 if GUARDA:
