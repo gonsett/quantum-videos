@@ -1,0 +1,599 @@
+"""Cornisa · escena de la torre demo en su barrio (laguna, calles, vecinos, árboles).
+Uso:  blender -b --python escena.py -- --assets assets --out render/ --cuadros 0,18 --pct 100 --muestras 96
+      blender -b --python escena.py -- --assets assets --poligonos salida.json
+Todo en metros, Z arriba, norte = +Y. La laguna está al norte."""
+import bpy, bmesh, math, random, json, os, sys, time
+from mathutils import Vector
+
+A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+def arg(n, d=None):
+    return A[A.index(n) + 1] if n in A else d
+ASSETS = os.path.abspath(arg('--assets', 'assets'))
+OUT = arg('--out', 'render/')
+N = int(arg('--n', '72'))
+CUADROS = [int(x) for x in arg('--cuadros', '0').split(',') if x != '']
+PCT = int(arg('--pct', '100'))
+MUESTRAS = int(arg('--muestras', '96'))
+POLI = arg('--poligonos')
+GUARDA = arg('--blend')
+random.seed(7)
+
+# ---------------------------------------------------------------- base
+bpy.ops.wm.read_factory_settings(use_empty=True)
+S = bpy.context.scene
+S.unit_settings.system = 'METRIC'
+S.render.engine = 'CYCLES'
+C = S.cycles
+C.device = 'CPU'
+C.samples = MUESTRAS
+C.use_adaptive_sampling = True
+C.adaptive_threshold = 0.02
+C.use_denoising = True
+try:
+    C.denoiser = 'OPENIMAGEDENOISE'
+except Exception:
+    pass
+C.max_bounces = 8; C.diffuse_bounces = 3; C.glossy_bounces = 4
+C.transmission_bounces = 8; C.transparent_max_bounces = 16
+C.caustics_reflective = False; C.caustics_refractive = False
+C.sample_clamp_indirect = 6
+S.render.resolution_x = 1920; S.render.resolution_y = 1080
+S.render.resolution_percentage = PCT
+S.render.use_persistent_data = True
+S.render.image_settings.file_format = 'JPEG'
+S.render.image_settings.quality = 93
+S.view_settings.view_transform = 'AgX'
+for look in ('AgX - Medium High Contrast', 'Medium High Contrast', 'None'):
+    try:
+        S.view_settings.look = look; break
+    except Exception:
+        pass
+S.view_settings.exposure = 0.15
+
+def T(*p):
+    return os.path.join(ASSETS, *p)
+
+# ---------------------------------------------------------------- cielo
+W = bpy.data.worlds.new('cielo'); S.world = W; W.use_nodes = True
+wn = W.node_tree.nodes; wl = W.node_tree.links; wn.clear()
+tc = wn.new('ShaderNodeTexCoord'); mp = wn.new('ShaderNodeMapping'); env = wn.new('ShaderNodeTexEnvironment')
+bg = wn.new('ShaderNodeBackground'); wo = wn.new('ShaderNodeOutputWorld')
+env.image = bpy.data.images.load(T('cielo.exr'))
+wl.new(tc.outputs['Generated'], mp.inputs['Vector']); wl.new(mp.outputs['Vector'], env.inputs['Vector'])
+wl.new(env.outputs['Color'], bg.inputs['Color']); wl.new(bg.outputs['Background'], wo.inputs['Surface'])
+bg.inputs['Strength'].default_value = 1.0
+
+# sol: buscar el pixel más brillante del HDRI y rotarlo para que venga del oeste-noroeste
+try:
+    import numpy as np
+    im = env.image; w, h = im.size
+    px = np.empty(w * h * 4, dtype=np.float32); im.pixels.foreach_get(px)
+    lum = px.reshape(h, w, 4)[:, :, :3].sum(2)
+    iy, ix = np.unravel_index(np.argmax(lum), lum.shape)
+    u = (ix + .5) / w; v = (iy + .5) / h
+    phi = (u - .5) * 2 * math.pi  # atan2(y,-x)
+    a_img = math.atan2(math.sin(phi), -math.cos(phi))
+    elev = (v - .5) * math.pi
+    a_w = math.radians(158)   # sol desde el oeste-noroeste (tarde en Buenos Aires)
+    mp.inputs['Rotation'].default_value[2] = a_img - a_w
+    SOL = (a_w, elev)
+    print('SOL elev', math.degrees(elev), flush=True)
+except Exception as e:
+    print('sin numpy', e); SOL = (math.radians(158), math.radians(20))
+
+W.mist_settings.start = 140; W.mist_settings.depth = 1400; W.mist_settings.falloff = 'QUADRATIC'
+
+# ---------------------------------------------------------------- materiales
+MAT = {}
+def nodos(m):
+    m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    o = nt.nodes.new('ShaderNodeOutputMaterial'); return nt, o
+
+def pbr(nombre, tex, escala=2.0, tinte=(1, 1, 1), rug=None, bump=0.25, metal=0.0, bump_dist=0.02):
+    m = bpy.data.materials.new(nombre); nt, o = nodos(m); N_ = nt.nodes; L = nt.links
+    p = N_.new('ShaderNodeBsdfPrincipled'); L.new(p.outputs[0], o.inputs[0])
+    tc = N_.new('ShaderNodeTexCoord'); mp = N_.new('ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = (1 / escala,) * 3
+    L.new(tc.outputs['Object'], mp.inputs['Vector'])
+    def img(n, color=True):
+        f = T('tex', tex, n + '.jpg')
+        if not os.path.exists(f):
+            return None
+        t = N_.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f, check_existing=True)
+        if not color:
+            t.image.colorspace_settings.name = 'Non-Color'
+        t.projection = 'BOX'; t.projection_blend = 0.3
+        L.new(mp.outputs['Vector'], t.inputs['Vector']); return t
+    d = img('diff')
+    if d:
+        mx = N_.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'
+        mx.inputs['Factor'].default_value = 1.0
+        L.new(d.outputs['Color'], mx.inputs['A']); mx.inputs['B'].default_value = (*tinte, 1)
+        L.new(mx.outputs['Result'], p.inputs['Base Color'])
+    else:
+        p.inputs['Base Color'].default_value = (*tinte, 1)
+    r = img('rough', False)
+    if rug is not None:
+        p.inputs['Roughness'].default_value = rug
+    elif r:
+        L.new(r.outputs['Color'], p.inputs['Roughness'])
+    hgt = img('disp', False) or img('ao', False)
+    if hgt and bump > 0:
+        b = N_.new('ShaderNodeBump'); b.inputs['Strength'].default_value = bump
+        b.inputs['Distance'].default_value = bump_dist
+        L.new(hgt.outputs['Color'], b.inputs['Height']); L.new(b.outputs['Normal'], p.inputs['Normal'])
+    p.inputs['Metallic'].default_value = metal
+    MAT[nombre] = m; return m
+
+def liso(nombre, color, rug=0.5, metal=0.0, emis=None, fuerza=0.0, coat=0.0):
+    m = bpy.data.materials.new(nombre); nt, o = nodos(m)
+    p = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(p.outputs[0], o.inputs[0])
+    p.inputs['Base Color'].default_value = (*color, 1); p.inputs['Roughness'].default_value = rug
+    p.inputs['Metallic'].default_value = metal
+    p.inputs['Coat Weight'].default_value = coat
+    if emis:
+        p.inputs['Emission Color'].default_value = (*emis, 1); p.inputs['Emission Strength'].default_value = fuerza
+    MAT[nombre] = m; return m
+
+def vidrio(nombre, tinte=(0.78, 0.86, 0.86), refl=0.10, rug=0.0):
+    m = bpy.data.materials.new(nombre); nt, o = nodos(m); N_ = nt.nodes; L = nt.links
+    tr = N_.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (*tinte, 1)
+    gl = N_.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = rug
+    fr = N_.new('ShaderNodeFresnel'); fr.inputs['IOR'].default_value = 1.52
+    mm = N_.new('ShaderNodeMath'); mm.operation = 'MULTIPLY_ADD'
+    mm.inputs[1].default_value = 1 - refl; mm.inputs[2].default_value = refl
+    L.new(fr.outputs[0], mm.inputs[0])
+    mx = N_.new('ShaderNodeMixShader'); L.new(mm.outputs[0], mx.inputs[0])
+    L.new(tr.outputs[0], mx.inputs[1]); L.new(gl.outputs[0], mx.inputs[2])
+    lp = N_.new('ShaderNodeLightPath'); tr2 = N_.new('ShaderNodeBsdfTransparent')
+    mx2 = N_.new('ShaderNodeMixShader'); L.new(lp.outputs['Is Shadow Ray'], mx2.inputs[0])
+    L.new(mx.outputs[0], mx2.inputs[1]); L.new(tr2.outputs[0], mx2.inputs[2])
+    L.new(mx2.outputs[0], o.inputs[0]); MAT[nombre] = m; return m
+
+def agua():
+    m = bpy.data.materials.new('agua'); nt, o = nodos(m); N_ = nt.nodes; L = nt.links
+    p = N_.new('ShaderNodeBsdfPrincipled'); L.new(p.outputs[0], o.inputs[0])
+    p.inputs['Base Color'].default_value = (0.012, 0.035, 0.04, 1)
+    p.inputs['Roughness'].default_value = 0.035; p.inputs['IOR'].default_value = 1.33
+    tc = N_.new('ShaderNodeTexCoord')
+    n1 = N_.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 0.35; n1.inputs['Detail'].default_value = 6
+    n2 = N_.new('ShaderNodeTexWave'); n2.inputs['Scale'].default_value = 0.08; n2.inputs['Distortion'].default_value = 6
+    n2.inputs['Detail'].default_value = 4
+    L.new(tc.outputs['Object'], n1.inputs['Vector']); L.new(tc.outputs['Object'], n2.inputs['Vector'])
+    ad = N_.new('ShaderNodeMath'); ad.operation = 'ADD'
+    L.new(n1.outputs['Fac'], ad.inputs[0]); L.new(n2.outputs['Fac'], ad.inputs[1])
+    b = N_.new('ShaderNodeBump'); b.inputs['Strength'].default_value = 0.08; b.inputs['Distance'].default_value = 0.1
+    L.new(ad.outputs[0], b.inputs['Height']); L.new(b.outputs['Normal'], p.inputs['Normal'])
+    MAT['agua'] = m; return m
+
+def pasto():
+    m = pbr('pasto', 'leafy_grass', 2.6, (0.78, 0.86, 0.62), bump=0.4)
+    nt = m.node_tree; N_ = nt.nodes; L = nt.links
+    mx = [n for n in N_ if n.bl_idname == 'ShaderNodeMix'][0]
+    tc = [n for n in N_ if n.bl_idname == 'ShaderNodeTexCoord'][0]
+    no = N_.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 0.025; no.inputs['Detail'].default_value = 3
+    L.new(tc.outputs['Object'], no.inputs['Vector'])
+    cr = N_.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (0.62, 0.68, 0.42, 1)
+    cr.color_ramp.elements[1].color = (0.95, 1.0, 0.78, 1)
+    L.new(no.outputs['Fac'], cr.inputs['Fac']); L.new(cr.outputs['Color'], mx.inputs['B'])
+    return m
+
+pasto()
+pbr('asfalto', 'asphalt_02', 3.0, (0.55, 0.55, 0.56), bump=0.2)
+pbr('vereda', 'concrete_pavement', 2.0, (0.92, 0.9, 0.86), bump=0.2)
+pbr('adoquin', 'rectangular_paving', 2.2, (0.95, 0.92, 0.88), bump=0.3)
+pbr('revoque', 'white_plaster_02', 2.0, (0.93, 0.91, 0.87), bump=0.12)
+pbr('revoque_calido', 'white_plaster_02', 2.0, (0.86, 0.80, 0.72), bump=0.12)
+pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
+pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
+pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), bump=0.05)
+pbr('deck', 'wood_floor_deck', 2.0, (0.85, 0.72, 0.6), bump=0.2)
+pbr('teja', 'grey_roof_tiles', 2.2, (0.72, 0.7, 0.68), bump=0.4)
+pbr('hormigon', 'smooth_concrete_floor', 2.5, (0.97, 0.96, 0.93), rug=0.42, bump=0.06)
+pbr('porcelanato', 'large_grey_tiles', 2.4, (0.95, 0.93, 0.9), bump=0.05)
+pbr('fachada_vecina', 'concrete_tile_facade', 3.0, (0.92, 0.9, 0.86), bump=0.15)
+pbr('madera_vecina', 'exterior_wall_cladding', 2.0, (0.8, 0.68, 0.55), bump=0.2)
+pbr('piedra_borde', 'stacked_stone_wall', 1.5, (0.8, 0.78, 0.74), bump=0.5)
+pbr('cantero', 'brown_mud_leaves_01', 2.0, (0.6, 0.55, 0.5), bump=0.4)
+pbr('lino', 'rough_linen', 0.8, (0.92, 0.89, 0.84), bump=0.05)
+vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
+vidrio('vidrio_vecino', (0.55, 0.62, 0.64), 0.14)
+vidrio('baranda', (0.86, 0.92, 0.92), 0.06)
+liso('aluminio', (0.12, 0.11, 0.10), 0.35, 0.8)
+liso('bronce', (0.32, 0.24, 0.16), 0.3, 1.0)
+liso('blanco', (0.9, 0.89, 0.86), 0.45)
+liso('techo_int', (0.85, 0.84, 0.8), 0.7)
+liso('luz', (1, 1, 1), 0.5, 0, (1.0, 0.72, 0.42), 28.0)
+liso('luz_suave', (1, 1, 1), 0.5, 0, (1.0, 0.78, 0.55), 4.0)
+liso('cortina', (0.9, 0.87, 0.82), 0.9)
+liso('pintura_vial', (0.95, 0.95, 0.92), 0.5)
+liso('cordon', (0.75, 0.74, 0.72), 0.7)
+liso('oscuro', (0.03, 0.03, 0.03), 0.6)
+agua()
+# cortina translúcida
+cm = MAT['cortina']; p = cm.node_tree.nodes['Principled BSDF']
+p.inputs['Subsurface Weight'].default_value = 0.0
+p.inputs['Transmission Weight'].default_value = 0.45
+
+# ---------------------------------------------------------------- malla acumulada
+class Malla:
+    def __init__(s): s.v = []; s.f = []; s.m = []; s.mats = []
+    def mi(s, nombre):
+        if nombre not in s.mats: s.mats.append(nombre)
+        return s.mats.index(nombre)
+    def cara(s, pts, mat):
+        b = len(s.v); s.v += [tuple(p) for p in pts]; s.f.append(tuple(range(b, b + len(pts)))); s.m.append(s.mi(mat))
+    def caja(s, x0, x1, y0, y1, z0, z1, mat, tapas=True):
+        P = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        b = len(s.v); s.v += P; i = s.mi(mat)
+        F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        if not tapas: F = F[2:]
+        for q in F: s.f.append(tuple(b + k for k in q)); s.m.append(i)
+    def prisma(s, poly, z0, z1, mat, mat_lado=None):
+        n = len(poly); b = len(s.v)
+        s.v += [(x, y, z0) for x, y in poly] + [(x, y, z1) for x, y in poly]
+        i = s.mi(mat); j = s.mi(mat_lado or mat)
+        s.f.append(tuple(b + k for k in reversed(range(n)))); s.m.append(i)
+        s.f.append(tuple(b + n + k for k in range(n))); s.m.append(i)
+        for k in range(n):
+            k2 = (k + 1) % n; s.f.append((b + k, b + k2, b + n + k2, b + n + k)); s.m.append(j)
+    def cinta(s, loop, z0, z1, mat, cerrada=True):
+        n = len(loop); b = len(s.v); i = s.mi(mat)
+        s.v += [(x, y, z0) for x, y in loop] + [(x, y, z1) for x, y in loop]
+        for k in range(n if cerrada else n - 1):
+            k2 = (k + 1) % n; s.f.append((b + k, b + k2, b + n + k2, b + n + k)); s.m.append(i)
+    def crear(s, nombre, bisel=0.0, solid=0.0):
+        me = bpy.data.meshes.new(nombre); me.from_pydata(s.v, [], s.f)
+        for k in s.mats: me.materials.append(MAT[k])
+        me.polygons.foreach_set('material_index', s.m); me.update()
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new(nombre, me); S.collection.objects.link(ob)
+        if solid:
+            md = ob.modifiers.new('s', 'SOLIDIFY'); md.thickness = solid; md.offset = 0
+        if bisel:
+            md = ob.modifiers.new('b', 'BEVEL'); md.width = bisel; md.segments = 2; md.limit_method = 'ANGLE'
+            md.harden_normals = False
+        return ob
+
+def rrect(cx, cy, hx, hy, r, seg=10):
+    pts = []
+    for (sx, sy, a0) in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        ccx = cx + sx * (hx - r); ccy = cy + sy * (hy - r)
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg); pts.append((ccx + r * math.cos(a), ccy + r * math.sin(a)))
+    return pts
+
+# ---------------------------------------------------------------- biblioteca de modelos (instancias)
+LIB = bpy.data.collections.new('LIB'); S.collection.children.link(LIB)
+MOD = {}
+def modelo(mid):
+    if mid in MOD: return MOD[mid]
+    f = T('mod', mid, mid + '.gltf')
+    if not os.path.exists(f): MOD[mid] = None; return None
+    col = bpy.data.collections.new('M_' + mid); LIB.children.link(col)
+    lc = bpy.context.view_layer.layer_collection.children['LIB'].children[col.name]
+    bpy.context.view_layer.active_layer_collection = lc
+    bpy.ops.import_scene.gltf(filepath=f)
+    obs = list(col.all_objects)
+    mn = Vector((1e9,) * 3); mx = Vector((-1e9,) * 3)
+    for o in obs:
+        if o.type == 'MESH':
+            for c in o.bound_box:
+                w = o.matrix_world @ Vector(c); mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
+    col.instance_offset = ((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z)
+    MOD[mid] = (col, mx.z - mn.z, max(mx.x - mn.x, mx.y - mn.y)); return MOD[mid]
+
+def poner(mid, x, y, z=0.0, rot=None, alto=None, escala=1.0):
+    d = modelo(mid)
+    if not d: return None
+    col, h, ancho = d
+    e = bpy.data.objects.new(mid, None); e.instance_type = 'COLLECTION'; e.instance_collection = col
+    e.location = (x, y, z); e.rotation_euler[2] = random.uniform(0, 6.283) if rot is None else rot
+    k = (alto / h) if alto else escala; e.scale = (k, k, k)
+    S.collection.objects.link(e); return e
+
+ARBOLES = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', 'tree_small_02']
+def arbol(x, y, alto=None, cual=None):
+    m = cual or random.choice(ARBOLES)
+    return poner(m, x, y, 0, None, alto or random.uniform(7, 12))
+
+# ---------------------------------------------------------------- la torre
+GX, GY = 15.0, 11.0          # línea de vidrio
+SX, SY = 17.2, 13.2          # borde de losa (balcón corrido)
+RAD = 2.6
+PB = 5.0; H = 3.2; PISOS = 10
+def zp(f): return PB + (f - 1) * H     # nivel de piso terminado del piso f (1..10); f=11 es la azotea
+LOSA = 0.34
+UNIDADES = {'A': (1, 1), 'B': (-1, 1), 'C': (-1, -1), 'D': (1, -1)}   # signo x, signo y
+
+t = Malla(); vd = Malla(); bar = Malla(); mo = Malla(); inter = Malla(); luces = Malla(); cort = Malla()
+# losas con borde redondeado, cielorraso de roble y piso
+for f in range(1, PISOS + 2):
+    z = zp(f)
+    grueso = LOSA if f <= PISOS else 0.9
+    t.prisma(rrect(0, 0, SX, SY, RAD), z - grueso, z, 'porcelanato' if f <= PISOS else 'hormigon', 'hormigon')
+    t.prisma(rrect(0, 0, SX - 0.06, SY - 0.06, RAD - 0.06), z - grueso - 0.025, z - grueso, 'roble')
+    if f <= PISOS:
+        inter.caja(-GX + 0.05, GX - 0.05, -GY + 0.05, GY - 0.05, z, z + 0.012, 'parquet')
+# baranda de vidrio con pasamanos
+for f in range(1, PISOS + 2):
+    z = zp(f); loop = rrect(0, 0, SX - 0.12, SY - 0.12, RAD - 0.12, 14)
+    bar.cinta(loop, z + 0.06, z + 1.08, 'baranda')
+    mo.cinta(loop, z + 1.08, z + 1.13, 'aluminio')
+    mo.cinta(loop, z, z + 0.06, 'aluminio')
+# muro cortina por piso con parantes cada 1,5 m
+for f in range(1, PISOS + 1):
+    z0 = zp(f) + 0.012; z1 = zp(f + 1) - LOSA - 0.025
+    vd.cinta([(GX, -GY), (GX, GY), (-GX, GY), (-GX, -GY)], z0, z1, 'vidrio')
+    for lado in range(4):
+        L_ = GX if lado < 2 else GY; n = int(round(2 * (GY if lado < 2 else GX) / 1.5))
+        for k in range(n + 1):
+            u = -(GY if lado < 2 else GX) + k * 2 * (GY if lado < 2 else GX) / n
+            if lado == 0: mo.caja(GX - 0.04, GX + 0.08, u - 0.03, u + 0.03, z0, z1, 'aluminio')
+            if lado == 1: mo.caja(-GX - 0.08, -GX + 0.04, u - 0.03, u + 0.03, z0, z1, 'aluminio')
+            if lado == 2: mo.caja(u - 0.03, u + 0.03, GY - 0.04, GY + 0.08, z0, z1, 'aluminio')
+            if lado == 3: mo.caja(u - 0.03, u + 0.03, -GY - 0.08, -GY + 0.04, z0, z1, 'aluminio')
+    mo.cinta([(GX + 0.08, -GY - 0.08), (GX + 0.08, GY + 0.08), (-GX - 0.08, GY + 0.08), (-GX - 0.08, -GY - 0.08)], z0, z0 + 0.09, 'aluminio')
+    # interior: núcleo, tabiques entre unidades, cielorraso con luces
+    inter.caja(-4.5, 4.5, -3.6, 3.6, z0, z1, 'revoque')
+    inter.caja(-0.12, 0.12, 3.6, GY - 0.3, z0, z1, 'revoque'); inter.caja(-0.12, 0.12, -GY + 0.3, -3.6, z0, z1, 'revoque')
+    inter.caja(4.5, GX - 0.3, -0.12, 0.12, z0, z1, 'revoque'); inter.caja(-GX + 0.3, -4.5, -0.12, 0.12, z0, z1, 'revoque')
+    inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_int')
+    for u, (sx, sy) in UNIDADES.items():
+        prendida = random.random() < 0.55
+        for k in range(6):
+            lx = sx * random.uniform(2.0, GX - 1.2); ly = sy * random.uniform(1.5, GY - 1.0)
+            if abs(lx) < 5 and abs(ly) < 4: continue
+            if prendida:
+                luces.prisma(rrect(lx, ly, 0.09, 0.09, 0.08, 4), z1 - 0.02, z1 - 0.012, 'luz')
+        # cortinas en algunos paños
+        for lado in ('x', 'y'):
+            if random.random() < 0.45:
+                ancho = random.uniform(1.4, 4.5)
+                if lado == 'x':
+                    c = sy * random.uniform(1.5 + ancho / 2, GY - ancho / 2 - 0.3); x = sx * (GX - 0.35)
+                    cort.caja(x - 0.02, x + 0.02, c - ancho / 2, c + ancho / 2, z0 + 0.05, z1 - 0.05, 'cortina')
+                else:
+                    c = sx * random.uniform(1.5 + ancho / 2, GX - ancho / 2 - 0.3); y = sy * (GY - 0.35)
+                    cort.caja(c - ancho / 2, c + ancho / 2, y - 0.02, y + 0.02, z0 + 0.05, z1 - 0.05, 'cortina')
+        # muebles reales en algunas unidades, mirando a la ventana
+        if random.random() < 0.6:
+            mx_ = sx * random.uniform(5, 11); my_ = sy * (GY - 2.6)
+            poner(random.choice(['sofa_03', 'sofa_02']), mx_, my_, z0, math.pi if sy > 0 else 0, escala=1)
+            poner(random.choice(['potted_plant_01', 'potted_plant_02', 'pachira_aquatica_01']), sx * (GX - 0.9), sy * (GY - 0.9), z0, None, None, 1)
+        if random.random() < 0.45:
+            poner('dining_table', sx * (GX - 3.2), sy * random.uniform(2.5, 6), z0, math.pi / 2)
+        if random.random() < 0.35:
+            poner('outdoor_table_chair_set_01', sx * random.uniform(4, 12), sy * (GY + 1.0), zp(f), None)
+        if random.random() < 0.5:
+            poner(random.choice(['potted_plant_04', 'planter_box_01']), sx * (GX + 1.4), sy * random.uniform(2, GY), zp(f), None)
+# aletas de piedra que separan las unidades, de PB a la azotea
+for (x0, x1, y0, y1) in ((-0.22, 0.22, GY, SY + 0.05), (-0.22, 0.22, -SY - 0.05, -GY), (GX, SX + 0.05, -0.22, 0.22), (-SX - 0.05, -GX, -0.22, 0.22)):
+    t.caja(x0, x1, y0, y1, 0.0, zp(11) + 1.3, 'piedra')
+# planta baja: hall de doble altura retirado, columnas de piedra
+vd.cinta([(GX - 1.2, -GY + 1.2), (GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-GX + 1.2, -GY + 1.2)], 0.15, PB - LOSA - 0.03, 'vidrio')
+for (x, y) in ((GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-GX + 1.2, -GY + 1.2), (GX - 1.2, -GY + 1.2)):
+    t.caja(x - 0.5, x + 0.5, y - 0.5, y + 0.5, 0, PB - LOSA, 'piedra')
+inter.caja(-GX + 1.3, GX - 1.3, -GY + 1.3, GY - 1.3, 0.0, 0.16, 'porcelanato')
+inter.caja(-4.5, 4.5, -3.6, 3.6, 0.16, PB - LOSA, 'roble')
+inter.caja(-3, 3, 4.6, 5.6, 0.16, 1.1, 'piedra')
+for k in range(10):
+    luces.prisma(rrect(-10 + k * 2.2, 7.5, 0.12, 0.12, 0.1, 4), PB - LOSA - 0.05, PB - LOSA - 0.04, 'luz')
+    luces.prisma(rrect(-10 + k * 2.2, -7.5, 0.12, 0.12, 0.1, 4), PB - LOSA - 0.05, PB - LOSA - 0.04, 'luz')
+# azotea: pileta, solárium, pérgola y quincho vidriado
+zr = zp(11)
+t.caja(-14, 2, 2.0, 7.6, zr, zr + 0.25, 'piedra')
+t.caja(-13.6, 1.6, 2.4, 7.2, zr + 0.05, zr + 0.2, 'agua')
+t.caja(-14, 14, -10, 1.5, zr, zr + 0.05, 'deck')
+t.caja(4, 13, -8, 1.0, zr + 0.05, zr + 3.2, 'revoque')
+vd.cinta([(3.6, -8.4), (13.4, -8.4), (13.4, 1.4), (3.6, 1.4)], zr + 0.05, zr + 3.1, 'vidrio')
+t.caja(3.2, 13.8, -8.8, 1.8, zr + 3.2, zr + 3.5, 'hormigon')
+for k in range(14):
+    mo.caja(-14 + k * 1.0, -13.9 + k * 1.0, -9.5, 1.0, zr + 3.0, zr + 3.22, 'roble')
+for (x, y) in ((-14, -9.5), (-1, -9.5), (-14, 1), (-1, 1)):
+    t.caja(x - 0.12, x + 0.12, y - 0.12, y + 0.12, zr, zr + 3.0, 'aluminio')
+for k in range(5):
+    poner('mid_century_lounge_chair', -12 + k * 2.4, 9.6, zr + 0.05, math.pi)
+poner('outdoor_table_chair_set_01', -7, -5, zr + 0.05, 0)
+poner('outdoor_table_chair_set_01', -3, -5, zr + 0.05, 0)
+for k in range(6):
+    poner('planter_box_01', -15.2 + k * 0.1, -11.5 + k * 4.4, zr, 0)
+
+# ---------------------------------------------------------------- terreno, plaza, laguna, calles
+g = Malla()
+g.caja(-2500, 2500, -2500, 2500, -0.6, -0.02, 'pasto')
+# plaza de acceso y senderos
+g.caja(-34, 34, -40, 34, -0.02, 0.0, 'adoquin')
+for (x0, x1, y0, y1) in ((-30, -18, -34, -18), (18, 30, -34, -18), (-30, -18, 16, 30), (18, 30, 16, 30), (-30, 30, -38, -36)):
+    g.caja(x0, x1, y0, y1, 0.0, 0.03, 'pasto')
+for (x0, x1, y0, y1) in ((-30, -18, -34, -18), (18, 30, -34, -18), (-30, -18, 16, 30), (18, 30, 16, 30)):
+    g.cinta([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -0.02, 0.08, 'cordon')
+# muelle de madera hacia la laguna
+g.caja(-2.2, 2.2, 34, 62, 0.25, 0.45, 'deck')
+for k in range(8):
+    g.caja(-2.1, -1.8, 36 + k * 3.5, 36.3 + k * 3.5, -1.5, 0.25, 'roble'); g.caja(1.8, 2.1, 36 + k * 3.5, 36.3 + k * 3.5, -1.5, 0.25, 'roble')
+# laguna al norte, costa ondulada con borde de piedra
+costa = [(x, 38 + 4 * math.sin(x / 37.0) + 2.5 * math.sin(x / 13.0 + 1)) for x in range(-1400, 1401, 8)]
+lag = [(1400, 1500), (-1400, 1500)] + costa[::-1]
+g.prisma([(x, y) for x, y in reversed(lag)], -0.35, -0.3, 'agua')
+g.cinta(costa, -0.6, 0.12, 'piedra_borde', cerrada=False)
+g.prisma(costa[::-1] + [(-1400, 30), (1400, 30)][::-1], -0.02, 0.0, 'pasto') if False else None
+# costanera: sendero junto al agua
+camino = [(x, y - 3.2) for x, y in costa]
+for k in range(len(costa) - 1):
+    (xa, ya), (xb, yb) = camino[k], camino[k + 1]
+    g.cara([(xa, ya - 1.2, 0.01), (xb, yb - 1.2, 0.01), (xb, yb + 1.2, 0.01), (xa, ya + 1.2, 0.01)], 'vereda')
+# calles: sur (y -52..-44) y oeste (x -66..-58), con vereda y cordón
+def calle_x(y0, y1, xa, xb):
+    g.caja(xa, xb, y0, y1, -0.05, 0.0, 'asfalto')
+    g.caja(xa, xb, y1, y1 + 3.5, 0.0, 0.15, 'vereda'); g.caja(xa, xb, y0 - 3.5, y0, 0.0, 0.15, 'vereda')
+    for k in range(int((xb - xa) / 9)):
+        g.caja(xa + k * 9, xa + k * 9 + 4.5, (y0 + y1) / 2 - 0.07, (y0 + y1) / 2 + 0.07, 0.0, 0.006, 'pintura_vial')
+def calle_y(x0, x1, ya, yb):
+    g.caja(x0, x1, ya, yb, -0.05, 0.0, 'asfalto')
+    g.caja(x1, x1 + 3.5, ya, yb, 0.0, 0.15, 'vereda'); g.caja(x0 - 3.5, x0, ya, yb, 0.0, 0.15, 'vereda')
+    for k in range(int((yb - ya) / 9)):
+        g.caja((x0 + x1) / 2 - 0.07, (x0 + x1) / 2 + 0.07, ya + k * 9, ya + k * 9 + 4.5, 0.0, 0.006, 'pintura_vial')
+calle_x(-54, -46, -900, 900)
+calle_y(-68, -60, -900, 33)
+calle_y(62, 70, -900, 33)
+calle_x(-190, -182, -900, 900)
+
+# ---------------------------------------------------------------- vecinos
+vec = Malla(); vv = Malla()
+def condominio(cx, cy, hx, hy, pisos, estilo=0):
+    hp = 3.0; z = 0
+    mat_muro = ['revoque', 'fachada_vecina', 'revoque_calido'][estilo % 3]
+    for f in range(pisos):
+        z0 = 1.0 + f * hp if f else 0
+        vec.caja(cx - hx - 1.3, cx + hx + 1.3, cy - hy - 1.3, cy + hy + 1.3, z0 + hp - 0.3, z0 + hp, 'blanco')
+        vv.cinta([(cx - hx, cy - hy), (cx + hx, cy - hy), (cx + hx, cy + hy), (cx - hx, cy + hy)], z0, z0 + hp - 0.3, 'vidrio_vecino')
+        # paños ciegos
+        for s in (-1, 1):
+            vec.caja(cx + s * hx - (0.4 if s > 0 else 0), cx + s * hx + (0.4 if s < 0 else 0), cy - hy, cy + hy, z0, z0 + hp - 0.3, mat_muro)
+            if estilo % 2 == 0:
+                vec.caja(cx - hx * 0.15, cx + hx * 0.15, cy + s * hy - 0.3, cy + s * hy + 0.3, z0, z0 + hp - 0.3, mat_muro)
+        bar.cinta([(cx - hx - 1.2, cy - hy - 1.2), (cx + hx + 1.2, cy - hy - 1.2), (cx + hx + 1.2, cy + hy + 1.2), (cx - hx - 1.2, cy + hy + 1.2)], z0 + hp, z0 + hp + 1.0, 'baranda')
+    vec.caja(cx - hx - 0.5, cx + hx + 0.5, cy - hy - 0.5, cy + hy + 0.5, 0, 1.0 + pisos * hp - hp + hp, mat_muro) if False else None
+    vec.caja(cx - hx + 1, cx + hx - 1, cy - hy + 1, cy + hy - 1, 0, (pisos - 1) * hp + 1.0 + hp - 0.3, mat_muro)
+
+def casa(cx, cy, rot=0, tipo=0):
+    w, d = random.uniform(9, 13), random.uniform(10, 14)
+    if rot: w, d = d, w
+    if tipo == 0:   # moderna de dos plantas, techo plano
+        vec.caja(cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0, 3.2, 'revoque')
+        vec.caja(cx - w / 2 - 0.6, cx + w / 2 + 0.6, cy - d / 2 - 0.6, cy + d / 2 + 0.6, 3.2, 3.5, 'blanco')
+        vec.caja(cx - w / 2 + 1, cx + w / 2 - 0.5, cy - d / 2 + 0.5, cy + d / 2 - 1.5, 3.5, 6.4, random.choice(['madera_vecina', 'revoque', 'fachada_vecina']))
+        vec.caja(cx - w / 2 + 0.7, cx + w / 2 - 0.2, cy - d / 2 + 0.2, cy + d / 2 - 1.2, 6.4, 6.65, 'blanco')
+        vv.caja(cx - w / 2 + 1.5, cx + w / 2 - 1.5, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 0.2, 2.9, 'vidrio_vecino')
+        vv.caja(cx - w / 2 + 1.8, cx + w / 2 - 1.2, cy - d / 2 + 0.48, cy - d / 2 + 0.52, 3.8, 6.1, 'vidrio_vecino')
+    else:           # techo a dos aguas de tejas
+        vec.caja(cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0, 5.6, random.choice(['revoque', 'revoque_calido']))
+        hz = 5.6; r = 3.0
+        vec.cara([(cx - w / 2 - .5, cy - d / 2 - .5, hz), (cx + w / 2 + .5, cy - d / 2 - .5, hz), (cx + w / 2 + .5, cy, hz + r), (cx - w / 2 - .5, cy, hz + r)], 'teja')
+        vec.cara([(cx + w / 2 + .5, cy + d / 2 + .5, hz), (cx - w / 2 - .5, cy + d / 2 + .5, hz), (cx - w / 2 - .5, cy, hz + r), (cx + w / 2 + .5, cy, hz + r)], 'teja')
+        vec.cara([(cx - w / 2, cy - d / 2, hz), (cx - w / 2, cy, hz + r - .3), (cx - w / 2, cy + d / 2, hz)], 'revoque')
+        vec.cara([(cx + w / 2, cy + d / 2, hz), (cx + w / 2, cy, hz + r - .3), (cx + w / 2, cy - d / 2, hz)], 'revoque')
+        vv.caja(cx - w / 2 + 1.2, cx + w / 2 - 1.2, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 0.3, 2.6, 'vidrio_vecino')
+        vv.caja(cx - w / 2 + 2, cx + w / 2 - 2, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 3.2, 5.0, 'vidrio_vecino')
+    g.caja(cx - w / 2 - 4, cx + w / 2 + 4, cy - d / 2 - 5, cy + d / 2 + 4, 0.0, 0.03, 'pasto')
+
+# torres vecinas (más bajas, para que la nuestra sea la protagonista)
+condominio(78, 2, 14, 10, 8, 0)
+condominio(-112, 6, 12, 16, 7, 1)
+condominio(-10, -95, 22, 11, 6, 2)
+condominio(70, -100, 13, 13, 9, 1)
+condominio(-120, -110, 15, 10, 5, 0)
+condominio(150, -60, 12, 18, 6, 2)
+condominio(-210, 0, 16, 12, 8, 1)
+condominio(200, 20, 10, 10, 11, 0)
+# casas: manzanas al sur y frente al agua hacia el este y el oeste
+for gx in range(-560, 561, 26):
+    for gy in (-128, -156, -220, -248, -282, -320, -350):
+        if abs(gx) < 40 and gy > -130: continue
+        if (gx, gy) in ((-10, -128),): continue
+        if random.random() < 0.82 and not (-145 < gx < 175 and gy > -125):
+            casa(gx + random.uniform(-2, 2), gy + random.uniform(-2, 2), 0, random.random() < 0.55)
+for gx in list(range(-560, -150, 28)) + list(range(240, 561, 28)):
+    for gy in (8, -22):
+        if random.random() < 0.85: casa(gx + random.uniform(-2, 2), gy, 0, random.random() < 0.5)
+# costa de enfrente, lejos
+for gx in range(-1300, 1301, 30):
+    if random.random() < 0.7: casa(gx, 640 + random.uniform(-6, 6), 0, random.random() < 0.5)
+
+# ---------------------------------------------------------------- vegetación y equipamiento
+# plaza: jacarandás y árboles de copa
+for (x, y) in ((-24, -26), (24, -26), (-24, 23), (24, 23), (-30, -6), (30, 6), (-30, 8), (30, -8)):
+    arbol(x, y, random.uniform(8, 11), random.choice(['jacaranda_tree', 'island_tree_01']))
+for k in range(26):
+    x = -32 + k * 2.55
+    poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), x, -38.8, 0, None, random.uniform(0.9, 1.3))
+for (x, y) in ((-20, -42), (-8, -42), (8, -42), (20, -42), (-35, 28), (35, 28), (-35, -10), (35, -10)):
+    poner('street_lamp_01', x, y, 0, 0 if y < 0 else math.pi, 4.5)
+poner('modular_street_seating', -14, -30, 0, 0); poner('modular_street_seating', 14, -30, 0, math.pi)
+# arbolado de calles
+for x in range(-880, 881, 11):
+    if abs(x) < 36: continue
+    arbol(x + random.uniform(-1, 1), -40.5, random.uniform(7, 11)); arbol(x + random.uniform(-1, 1), -57.2, random.uniform(7, 11))
+for y in range(-880, 30, 11):
+    arbol(-56.5, y, random.uniform(7, 11)); arbol(-71.5, y, random.uniform(7, 11))
+    arbol(58.5, y, random.uniform(7, 11)); arbol(73.5, y, random.uniform(7, 11))
+# costanera arbolada y masas de árboles en los lotes
+for x in range(-1380, 1381, 9):
+    if abs(x) < 9: continue
+    y = 38 + 4 * math.sin(x / 37.0) + 2.5 * math.sin(x / 13.0 + 1) - 7
+    if random.random() < 0.8: arbol(x + random.uniform(-2, 2), y + random.uniform(-2, 2), random.uniform(6, 12))
+for _ in range(1400):
+    x = random.uniform(-900, 900); y = random.uniform(-700, 25)
+    if -80 < x < 80 and -70 < y < 35: continue
+    arbol(x, y, random.uniform(7, 14))
+for _ in range(600):
+    x = random.uniform(-1400, 1400); y = random.uniform(615, 720)
+    arbol(x, y, random.uniform(8, 16))
+
+# ---------------------------------------------------------------- crear objetos
+t.crear('torre', bisel=0.02); vd.crear('vidrios'); bar.crear('barandas'); mo.crear('metal')
+inter.crear('interiores'); luces.crear('luces'); cort.crear('cortinas'); g.crear('suelo'); vec.crear('vecinos', bisel=0.015); vv.crear('vecinos_vidrio')
+bpy.context.view_layer.layer_collection.children['LIB'].exclude = True
+
+# ---------------------------------------------------------------- cámara en órbita
+mira = bpy.data.objects.new('mira', None); mira.location = (0, 0, 15.5); S.collection.objects.link(mira)
+cd = bpy.data.cameras.new('cam'); cd.lens = 35; cd.clip_end = 6000
+cam = bpy.data.objects.new('cam', cd); S.collection.objects.link(cam); S.camera = cam
+tr = cam.constraints.new('TRACK_TO'); tr.target = mira; tr.track_axis = 'TRACK_NEGATIVE_Z'; tr.up_axis = 'UP_Y'
+R, HC, A0 = 118.0, 46.0, math.radians(118)
+def poner_cam(i):
+    a = A0 + 2 * math.pi * i / N
+    cam.location = (R * math.cos(a), R * math.sin(a), HC)
+    bpy.context.view_layer.update()
+
+# ---------------------------------------------------------------- polígonos de las unidades
+def poligonos():
+    from bpy_extras.object_utils import world_to_camera_view as w2c
+    Wd = S.render.resolution_x; Hd = S.render.resolution_y
+    salida = {'ancho': Wd, 'alto': Hd, 'cuadros': []}
+    for i in range(N):
+        poner_cam(i); c = cam.location; cuadro = {}
+        for f in range(1, PISOS + 1):
+            za = zp(f); zb = zp(f + 1) - LOSA
+            for u, (sx, sy) in UNIDADES.items():
+                ex = sx * SX; ey = sy * SY
+                vx = (c.x - ex) * sx > 0   # cara x=ex mira a la cámara
+                vy = (c.y - ey) * sy > 0
+                if not (vx or vy): continue
+                # contorno: base lejana de la cara y, esquina, base lejana de la cara x
+                pts3 = []
+                if vy and vx:
+                    base = [(0, ey), (ex, ey), (ex, 0)]
+                elif vy:
+                    base = [(0, ey), (ex, ey)]
+                else:
+                    base = [(ex, ey), (ex, 0)]
+                pts3 = [(x, y, za) for x, y in base] + [(x, y, zb) for x, y in reversed(base)]
+                pp = []
+                for p in pts3:
+                    q = w2c(S, cam, Vector(p)); pp.append([round(q.x * Wd, 1), round((1 - q.y) * Hd, 1)])
+                cuadro[f'{f}{u}'] = pp
+        salida['cuadros'].append(cuadro)
+    return salida
+
+if POLI:
+    d = poligonos(); json.dump(d, open(POLI, 'w')); print('POLIGONOS listos', POLI); sys.exit(0) if not CUADROS else None
+
+# ---------------------------------------------------------------- composición: bruma de distancia
+S.view_layers[0].use_pass_mist = True
+S.use_nodes = True; ct = S.node_tree; ct.nodes.clear()
+rl = ct.nodes.new('CompositorNodeRLayers'); co = ct.nodes.new('CompositorNodeComposite')
+mx = ct.nodes.new('CompositorNodeMixRGB'); mx.blend_type = 'MIX'
+mm = ct.nodes.new('CompositorNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = 0.55
+ct.links.new(rl.outputs['Mist'], mm.inputs[0]); ct.links.new(mm.outputs[0], mx.inputs[0])
+ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.78, 0.80, 0.82, 1)
+ct.links.new(mx.outputs[0], co.inputs[0])
+
+if GUARDA:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(GUARDA))
+os.makedirs(OUT, exist_ok=True)
+for i in CUADROS:
+    t0 = time.time(); poner_cam(i); S.render.filepath = os.path.join(OUT, f'c{i:03d}.jpg')
+    bpy.ops.render.render(write_still=True); print(f'CUADRO {i} en {time.time() - t0:.1f} s', flush=True)

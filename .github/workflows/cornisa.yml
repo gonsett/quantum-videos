@@ -1,0 +1,46 @@
+name: Cornisa render
+on:
+  push:
+    branches: [render-cornisa]
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.p.outputs.m }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: p
+        run: |
+          python3 - <<'PY' >> $GITHUB_OUTPUT
+          import json; c=json.load(open('params.json'))
+          fr=c['cuadros']; maq=min(c.get('maquinas',20),len(fr))
+          print('m='+json.dumps([','.join(str(f) for k,f in enumerate(fr) if k%maq==i) for i in range(maq)]))
+          PY
+  tramo:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cuadros: ${{ fromJson(needs.plan.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: cb
+        with: { path: blender, key: blender-4.5.3-linux }
+      - if: steps.cb.outputs.cache-hit != 'true'
+        run: curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.3-linux-x64.tar.xz | tar xJ && mv blender-4.5.3-linux-x64 blender
+      - uses: actions/cache@v4
+        with: { path: assets, key: "cornisa-assets-${{ hashFiles('fetch.py') }}" }
+      - run: python3 fetch.py assets
+      - run: sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 libice6 libegl1 > /dev/null
+      - name: Render
+        run: |
+          P=$(python3 -c "import json;c=json.load(open('params.json'));print(c['pct'],c['muestras'],c.get('n',72))")
+          set -- $P
+          EXTRA=""
+          if [[ "${{ matrix.cuadros }}" == "${{ fromJson(needs.plan.outputs.m)[0] }}" ]]; then EXTRA="--poligonos render/poligonos.json"; fi
+          ./blender/blender -b --python escena.py -- --assets assets --out render/ --cuadros "${{ matrix.cuadros }}" --pct $1 --muestras $2 --n $3 $EXTRA 2>&1 | grep -vE "^Fra:|Sample|Synchroniz|Updating|Loading render kernels|Rendering|Remaining" | tail -80
+          ls -la render | head
+      - uses: actions/upload-artifact@v5
+        with: { name: "t-${{ strategy.job-index }}", path: render/, retention-days: 3, compression-level: 0 }
