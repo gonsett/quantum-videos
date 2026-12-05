@@ -14,7 +14,7 @@ MOD = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', '
        'dining_table', 'dining_chair_02', 'modern_ceiling_lamp_01', 'modern_wooden_cabinet',
        'side_table_01', 'throw_pillows_01', 'mid_century_lounge_chair', 'ceramic_vase_03',
        'standing_picture_frame_01', 'pachira_aquatica_01', 'covered_car', 'painted_wooden_bench']
-HDRI = 'kloofendal_48d_partly_cloudy_puresky'
+HDRI = 'qwantani_late_afternoon_puresky'
 MAPS = {'Diffuse': 'diff', 'nor_gl': 'nor', 'Rough': 'rough', 'AO': 'ao', 'Displacement': 'disp'}
 
 

@@ -533,6 +533,12 @@ condominio(-120, -110, 15, 10, 5, 0)
 condominio(150, -60, 12, 18, 6, 2)
 condominio(-210, 0, 16, 12, 8, 1)
 condominio(200, 20, 10, 10, 11, 0)
+# arboledas lejanas: que el horizonte no sea un llano vacío
+rs = random.Random(11)
+for _ in range(900):
+    x = rs.uniform(-1600, 1600); y = rs.uniform(-1600, 25)
+    if y > -380 and abs(x) < 600: continue
+    poner(rs.choice(ARBOLES), x, y, 0, rs.uniform(0, 6.283), rs.uniform(9, 16))
 # casas: manzanas al sur y frente al agua hacia el este y el oeste
 for gx in range(-560, 561, 26):
     for gy in (-128, -156, -220, -248, -282, -320, -350):
