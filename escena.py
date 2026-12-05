@@ -317,9 +317,9 @@ def control_choques(cam, muros):
             d = sep(a, b)
             minimo = 0.05 if (a[5] and a[5] == b[5]) else 0.6
             if d < minimo: malos.append(f'{a[0]} y {b[0]}: {d:.2f} m (mínimo {minimo})')
-        for (mn, m) in muros:
-            d = sep(a, (mn,) + m + (None,))
-            if d < 0.03: malos.append(f'{a[0]} pisa {mn}: {d:.2f} m')
+        for m in muros:
+            d = sep(a, tuple(m) + (None,))
+            if d < 0.03: malos.append(f'{a[0]} pisa {m[0]}: {d:.2f} m')
         cx, cy = cam
         d = math.hypot(max(a[1] - cx, 0, cx - a[2]), max(a[3] - cy, 0, cy - a[4]))
         if d < 0.3: malos.append(f'{a[0]} a {d:.2f} m de la cámara')
