@@ -197,7 +197,8 @@ pbr('madera_vecina', 'exterior_wall_cladding', 2.0, (0.8, 0.68, 0.55), bump=0.2)
 pbr('piedra_borde', 'stacked_stone_wall', 1.5, (0.8, 0.78, 0.74), bump=0.5)
 pbr('cantero', 'brown_mud_leaves_01', 2.0, (0.6, 0.55, 0.5), bump=0.4)
 pbr('lino', 'rough_linen', 0.8, (0.92, 0.89, 0.84), bump=0.05)
-liso('boucle', (0.78, 0.74, 0.67), 0.95)
+pbr('boucle', 'wool_boucle', 0.35, (0.95, 0.91, 0.84), rug=0.95, bump=0.6, bump_dist=0.004)
+pbr('lana_oscura', 'wool_boucle', 0.3, (0.42, 0.33, 0.27), rug=0.95, bump=0.6, bump_dist=0.004)
 liso('travertino', (0.80, 0.74, 0.65), 0.55)
 vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
 vidrio('vidrio_vecino', (0.55, 0.62, 0.64), 0.14)
@@ -349,16 +350,41 @@ def amueblar(sx, sy, z0, z1):
     inter.caja(*sorted((sx * 8.0, sx * 8.03)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z0 + 0.08, 'roble')
     inter.caja(*sorted((sx * 8.0, sx * (GX - 0.1))), *sorted((sy * 5.4, sy * 5.43)), z0, z0 + 0.08, 'roble')
     # living hacia la esquina vidriada
-    # sofá bajo de bouclé a medida: base, asiento, respaldo y brazos
-    def B(x0, x1, y0, y1, za, zb, mat):
-        a, b = sorted((sx * x0, sx * x1)); c, d = sorted((sy * y0, sy * y1))
-        inter.caja(a, b, c, d, z0 + za, z0 + zb, mat)
-    B(11.0, 13.4, 6.05, 6.95, 0.0, 0.08, 'bronce'); HUELLAS.append(('sofá', 11.0, 13.4, 6.05, 6.95, 'living'))
-    B(11.0, 13.4, 6.05, 6.95, 0.08, 0.42, 'boucle')
-    B(11.0, 13.4, 6.05, 6.3, 0.42, 0.78, 'boucle')
-    B(11.0, 11.22, 6.3, 6.95, 0.42, 0.6, 'boucle'); B(13.18, 13.4, 6.3, 6.95, 0.42, 0.6, 'boucle')
-    B(11.55, 12.85, 7.45, 8.15, 0.0, 0.06, 'bronce'); B(11.55, 12.85, 7.45, 8.15, 0.06, 0.36, 'travertino')
-    HUELLAS.append(('mesa ratona', 11.55, 12.85, 7.45, 8.15, 'living'))
+    # sofá de bouclé tapizado: cada pieza es un volumen con cantos redondeados y sombreado suave,
+    # almohadones separados por su costura, zócalo de bronce retirado y almohadones sueltos de lino
+    def blando(x0, x1, y0, y1, za, zb, mat, r, giro=0.0, incl=0.0):
+        cx, cy = sx * (x0 + x1) / 2, sy * (y0 + y1) / 2
+        hx, hy, hz = abs(x1 - x0) / 2, abs(y1 - y0) / 2, (zb - za) / 2
+        m = Malla(); m.caja(-hx, hx, -hy, hy, -hz, hz, mat)
+        ob = m.crear('tapizado', bisel=r)
+        md = ob.modifiers['b']; md.segments = 6; md.limit_method = 'NONE'; md.profile = 0.62
+        for p in ob.data.polygons: p.use_smooth = True
+        ob.location = (cx, cy, z0 + za + hz)
+        ob.rotation_euler = (sy * incl, 0.0, (giro if sx * sy > 0 else -giro))
+        return ob
+    B(11.06, 13.34, 6.11, 6.89, 0.0, 0.1, 'bronce'); HUELLAS.append(('sofá', 11.0, 13.4, 6.05, 6.95, 'living'))
+    blando(11.0, 13.4, 6.05, 6.95, 0.1, 0.26, 'boucle', 0.05)                         # bastidor
+    for k in range(3):                                                                   # tres almohadones de asiento
+        x0 = 11.22 + k * 0.653
+        blando(x0 + 0.006, x0 + 0.647, 6.36, 6.93, 0.26, 0.43, 'boucle', 0.07)
+    blando(11.0, 13.4, 6.05, 6.3, 0.26, 0.74, 'boucle', 0.07)                          # respaldo
+    for k in range(3):                                                                   # almohadones de respaldo, apenas reclinados
+        x0 = 11.22 + k * 0.653
+        blando(x0 + 0.008, x0 + 0.645, 6.3, 6.5, 0.43, 0.8, 'boucle', 0.08, incl=0.1)
+    blando(11.0, 11.22, 6.05, 6.95, 0.26, 0.6, 'boucle', 0.08)                         # brazos
+    blando(13.18, 13.4, 6.05, 6.95, 0.26, 0.6, 'boucle', 0.08)
+    blando(11.3, 11.74, 6.5, 6.64, 0.44, 0.86, 'lino', 0.1, giro=0.12, incl=0.2)       # almohadones sueltos
+    blando(12.82, 13.2, 6.5, 6.63, 0.44, 0.8, 'lana_oscura', 0.09, giro=-0.18, incl=0.22)
+    # mesa ratona redonda: tapa de roble sobre tambor de bronce oscuro
+    cx, cy = sx * 12.2, sy * 7.8
+    def circ(r, n=72): return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    mm = Malla()
+    mm.prisma(circ(0.36), z0, z0 + 0.3, 'bronce')
+    mm.prisma(circ(0.5), z0 + 0.3, z0 + 0.36, 'roble')
+    ob = mm.crear('mesa ratona', bisel=0.008)
+    for p in ob.data.polygons: p.use_smooth = p.area < 0.05
+    HUELLAS.append(('mesa ratona', 11.7, 12.7, 7.3, 8.3, 'living'))
+    P('ceramic_vase_03', 12.05, 7.72, z=z0 + 0.36, alto=0.26, piso=False)
     P('modern_arm_chair_01', 12.2, 9.15, rot=math.pi, grupo='living')
     P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75, grupo='living')
     P('side_table_01', 10.65, 6.5, grupo='living')
