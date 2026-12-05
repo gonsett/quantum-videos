@@ -197,6 +197,7 @@ pbr('madera_vecina', 'exterior_wall_cladding', 2.0, (0.8, 0.68, 0.55), bump=0.2)
 pbr('piedra_borde', 'stacked_stone_wall', 1.5, (0.8, 0.78, 0.74), bump=0.5)
 pbr('cantero', 'brown_mud_leaves_01', 2.0, (0.6, 0.55, 0.5), bump=0.4)
 pbr('lino', 'rough_linen', 0.8, (0.92, 0.89, 0.84), bump=0.05)
+pbr('boucle', 'wool_boucle', 1.2, (0.93, 0.9, 0.85), rug=0.9, bump=0.15)
 vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
 vidrio('vidrio_vecino', (0.55, 0.62, 0.64), 0.14)
 vidrio('baranda', (0.86, 0.92, 0.92), 0.06)
@@ -311,9 +312,16 @@ def amueblar(sx, sy, z0, z1):
     inter.caja(*sorted((sx * 8.0, sx * 8.03)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z0 + 0.08, 'roble')
     inter.caja(*sorted((sx * 8.0, sx * (GX - 0.1))), *sorted((sy * 5.4, sy * 5.43)), z0, z0 + 0.08, 'roble')
     # living hacia la esquina vidriada
-    P('sofa_02', 12.2, 6.5, rot=0.0)
+    # sofá bajo de bouclé a medida: base, asiento, respaldo y brazos
+    def B(x0, x1, y0, y1, za, zb, mat):
+        a, b = sorted((sx * x0, sx * x1)); c, d = sorted((sy * y0, sy * y1))
+        inter.caja(a, b, c, d, z0 + za, z0 + zb, mat)
+    B(11.0, 13.4, 6.05, 6.95, 0.0, 0.08, 'bronce')
+    B(11.0, 13.4, 6.05, 6.95, 0.08, 0.42, 'boucle')
+    B(11.0, 13.4, 6.05, 6.3, 0.42, 0.78, 'boucle')
+    B(11.0, 11.22, 6.3, 6.95, 0.42, 0.6, 'boucle'); B(13.18, 13.4, 6.3, 6.95, 0.42, 0.6, 'boucle')
     P('modern_coffee_table_01', 12.2, 7.9, rot=0.0)
-    P('modern_arm_chair_01', 10.2, 8.4, rot=-math.pi / 2)
+    P('modern_arm_chair_01', 10.75, 7.9, rot=math.pi / 2)
     P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75)
     P('side_table_01', 13.9, 6.3)
     P('pachira_aquatica_01', 14.3, 5.95, alto=2.1)
@@ -325,7 +333,7 @@ def amueblar(sx, sy, z0, z1):
     for (lx, ly) in ((8.98, 8.63), (9.76, 8.63), (8.98, 10.51), (9.76, 10.51)):
         qa, qb = sorted((sx * lx, sx * (lx + 0.06))); ra, rb = sorted((sy * ly, sy * (ly + 0.06)))
         inter.caja(qa, qb, ra, rb, z0, z0 + 0.71, 'bronce')
-    for (x, y, r) in ((8.95, 9.0, -math.pi / 2), (8.95, 10.2, -math.pi / 2), (9.85, 9.0, math.pi / 2), (9.85, 10.2, math.pi / 2)):
+    for (x, y, r) in ((8.55, 9.1, math.pi / 2), (8.55, 10.1, math.pi / 2), (10.25, 9.1, -math.pi / 2), (10.25, 10.1, -math.pi / 2)):
         P('dining_chair_02', x, y, rot=r)
     P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7)
     P('modern_wooden_cabinet', 8.35, 7.4, rot=math.pi / 2)
