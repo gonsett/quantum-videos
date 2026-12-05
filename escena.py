@@ -324,6 +324,8 @@ def control_choques(cam, muros):
         d = math.hypot(max(a[1] - cx, 0, cx - a[2]), max(a[3] - cy, 0, cy - a[4]))
         if d < 0.3: malos.append(f'{a[0]} a {d:.2f} m de la cámara')
     for m in malos: print('CHOQUE', m)
+    if malos:
+        for h in HUELLAS: print('HUELLA', h[0], 'x %.2f-%.2f y %.2f-%.2f' % h[1:5])
     if malos: raise SystemExit('control de choques: ' + str(len(malos)) + ' problemas, no se renderiza')
     print('control de choques OK:', len(HUELLAS), 'muebles')
 
@@ -359,9 +361,9 @@ def amueblar(sx, sy, z0, z1):
     HUELLAS.append(('mesa ratona', 11.55, 12.85, 7.45, 8.15, 'living'))
     P('modern_arm_chair_01', 12.2, 9.15, rot=math.pi, grupo='living')
     P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75, grupo='living')
-    P('side_table_01', 13.9, 6.3, grupo='living')
-    P('pachira_aquatica_01', 14.3, 5.95, alto=2.1, grupo='living', k=0.4)
-    P('potted_plant_02', 14.4, 10.4, alto=1.3, grupo='living', k=0.4)
+    P('side_table_01', 10.65, 6.5, grupo='living')
+    P('pachira_aquatica_01', 14.3, 5.95, alto=2.1, grupo='living', k=0.15)
+    P('potted_plant_02', 14.45, 10.5, alto=1.3, grupo='living', k=0.4)
     # comedor junto al tabique
     # mesa de roble macizo a medida, patas de bronce oscuro
     xa, xb = sorted((sx * 8.95, sx * 9.85)); ya, yb = sorted((sy * 8.6, sy * 10.6))
@@ -373,8 +375,7 @@ def amueblar(sx, sy, z0, z1):
     for (x, y, r) in ((8.5, 9.1, -math.pi / 2), (8.5, 10.1, -math.pi / 2), (10.3, 9.1, math.pi / 2), (10.3, 10.1, math.pi / 2)):
         P('dining_chair_02', x, y, rot=r, grupo='comedor')
     P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7, piso=False)
-    P('modern_wooden_cabinet', 8.35, 7.2, rot=math.pi / 2, grupo='aparador')
-    P('potted_plant_01', 8.5, 6.0, alto=0.9, grupo='aparador', k=0.5)
+    P('modern_wooden_cabinet', 8.35, 6.65, rot=math.pi / 2, grupo='aparador')
     # balcón
     P('outdoor_table_chair_set_01', 11.5, GY + 1.1, z=zp(PF), rot=0.0)
     for k in range(3):
