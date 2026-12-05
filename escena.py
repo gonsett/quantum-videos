@@ -202,7 +202,7 @@ vidrio('vidrio_vecino', (0.55, 0.62, 0.64), 0.14)
 vidrio('baranda', (0.86, 0.92, 0.92), 0.06)
 liso('aluminio', (0.12, 0.11, 0.10), 0.35, 0.8)
 liso('bronce', (0.32, 0.24, 0.16), 0.3, 1.0)
-liso('blanco', (0.9, 0.89, 0.86), 0.45)
+liso('blanco', (0.58, 0.56, 0.52), 0.6)
 liso('techo_int', (0.85, 0.84, 0.8), 0.7)
 liso('luz', (1, 1, 1), 0.5, 0, (1.0, 0.72, 0.42), 28.0)
 liso('luz_suave', (1, 1, 1), 0.5, 0, (1.0, 0.78, 0.55), 4.0)
@@ -631,13 +631,19 @@ if POLI:
 
 # ---------------------------------------------------------------- composición: bruma de distancia
 S.view_layers[0].use_pass_mist = True
+S.view_layers[0].use_pass_environment = True
+S.render.film_transparent = True   # el cielo se compone aparte, limpio y sin bruma
 S.use_nodes = True; ct = S.node_tree; ct.nodes.clear()
 rl = ct.nodes.new('CompositorNodeRLayers'); co = ct.nodes.new('CompositorNodeComposite')
 mx = ct.nodes.new('CompositorNodeMixRGB'); mx.blend_type = 'MIX'
 mm = ct.nodes.new('CompositorNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = 0.3
-ct.links.new(rl.outputs['Mist'], mm.inputs[0]); ct.links.new(mm.outputs[0], mx.inputs[0])
+ma = ct.nodes.new('CompositorNodeMath'); ma.operation = 'MULTIPLY'
+ct.links.new(rl.outputs['Mist'], mm.inputs[0]); ct.links.new(mm.outputs[0], ma.inputs[0]); ct.links.new(rl.outputs['Alpha'], ma.inputs[1])
+ct.links.new(ma.outputs[0], mx.inputs[0])
 ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.70, 0.78, 0.86, 1)
-ct.links.new(mx.outputs[0], co.inputs[0])
+ao = ct.nodes.new('CompositorNodeAlphaOver')
+ct.links.new(rl.outputs['Env'], ao.inputs[1]); ct.links.new(mx.outputs[0], ao.inputs[2])
+ct.links.new(ao.outputs[0], co.inputs[0])
 
 if GUARDA:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(GUARDA))
