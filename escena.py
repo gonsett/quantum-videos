@@ -187,7 +187,7 @@ pbr('revoque', 'white_plaster_02', 2.0, (0.93, 0.91, 0.87), bump=0.12)
 pbr('revoque_calido', 'white_plaster_02', 2.0, (0.86, 0.80, 0.72), bump=0.12)
 pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
 pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
-pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), bump=0.05)
+pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), rug=0.52, bump=0.05)
 pbr('deck', 'wood_floor_deck', 2.0, (0.66, 0.58, 0.5), bump=0.2)
 pbr('teja', 'grey_roof_tiles', 2.2, (0.72, 0.7, 0.68), bump=0.4)
 pbr('hormigon', 'smooth_concrete_floor', 2.5, (0.97, 0.96, 0.93), rug=0.42, bump=0.06)
@@ -294,6 +294,8 @@ def poner(mid, x, y, z=0.0, rot=None, alto=None, escala=1.0):
     k = (alto / h) if alto else escala; e.scale = (k, k, k)
     S.collection.objects.link(e); return e
 
+MURO = 'techo_int' if PANO else 'revoque'
+
 def amueblar(sx, sy, z0, z1):
     """Estar comedor de la unidad de la panorámica, con muebles reales de Poly Haven."""
     def P(mid, x, y, z=None, rot=0.0, alto=None, escala=1.0):
@@ -302,14 +304,14 @@ def amueblar(sx, sy, z0, z1):
         r = r if sy > 0 else -r
         return poner(mid, sx * x, sy * y, z0 if z is None else z, r, alto, escala)
     # tabiques del estar: dormitorios al costado, suite y pasillo atrás
-    inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z1, 'revoque')
-    inter.caja(*sorted((sx * 4.5, sx * (GX - 0.1))), *sorted((sy * 5.28, sy * 5.4)), z0, z1, 'revoque')
+    inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z1, MURO)
+    inter.caja(*sorted((sx * 4.5, sx * (GX - 0.1))), *sorted((sy * 5.28, sy * 5.4)), z0, z1, MURO)
     inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * 6.6)), z0, z0 + 0.0, 'revoque')
     # zócalo de roble
     inter.caja(*sorted((sx * 8.0, sx * 8.03)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z0 + 0.08, 'roble')
     inter.caja(*sorted((sx * 8.0, sx * (GX - 0.1))), *sorted((sy * 5.4, sy * 5.43)), z0, z0 + 0.08, 'roble')
     # living hacia la esquina vidriada
-    P('sofa_03', 12.2, 6.5, rot=0.0)
+    P('sofa_02', 12.2, 6.5, rot=0.0)
     P('modern_coffee_table_01', 12.2, 7.9, rot=0.0)
     P('modern_arm_chair_01', 10.2, 8.4, rot=-math.pi / 2)
     P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75)
@@ -317,7 +319,12 @@ def amueblar(sx, sy, z0, z1):
     P('pachira_aquatica_01', 14.3, 5.95, alto=2.1)
     P('potted_plant_02', 14.4, 10.4, alto=1.3)
     # comedor junto al tabique
-    P('dining_table', 9.4, 9.6, rot=math.pi / 2)
+    # mesa de roble macizo a medida, patas de bronce oscuro
+    xa, xb = sorted((sx * 8.95, sx * 9.85)); ya, yb = sorted((sy * 8.6, sy * 10.6))
+    inter.caja(xa, xb, ya, yb, z0 + 0.71, z0 + 0.755, 'roble')
+    for (lx, ly) in ((8.98, 8.63), (9.76, 8.63), (8.98, 10.51), (9.76, 10.51)):
+        qa, qb = sorted((sx * lx, sx * (lx + 0.06))); ra, rb = sorted((sy * ly, sy * (ly + 0.06)))
+        inter.caja(qa, qb, ra, rb, z0, z0 + 0.71, 'bronce')
     for (x, y, r) in ((8.95, 9.0, -math.pi / 2), (8.95, 10.2, -math.pi / 2), (9.85, 9.0, math.pi / 2), (9.85, 10.2, math.pi / 2)):
         P('dining_chair_02', x, y, rot=r)
     P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7)
@@ -329,7 +336,7 @@ def amueblar(sx, sy, z0, z1):
         P('planter_box_01', GX + 1.4, 2.5 + k * 2.6, z=zp(PF), rot=math.pi / 2)
     # luz cálida suave de cielorraso para equilibrar con el exterior
     ld = bpy.data.lights.new('estar', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 5.5; ld.size_y = 4.0
-    ld.energy = 260; ld.color = (1.0, 0.86, 0.7)
+    ld.energy = 320; ld.color = (1.0, 0.93, 0.84)
     lo = bpy.data.objects.new('estar', ld); lo.location = (sx * 11.5, sy * 8.2, z1 - 0.05); S.collection.objects.link(lo)
 
 PF = int(PANO[:-1]) if PANO else 0
@@ -355,7 +362,7 @@ for f in range(1, PISOS + 2):
     z = zp(f)
     grueso = LOSA if f <= PISOS else 0.9
     t.prisma(rrect(0, 0, SX, SY, RAD), z - grueso, z, 'porcelanato' if f <= PISOS else 'hormigon', 'hormigon')
-    t.prisma(rrect(0, 0, SX - 0.06, SY - 0.06, RAD - 0.06), z - grueso - 0.025, z - grueso, 'roble')
+    t.prisma(rrect(0, 0, SX - 0.06, SY - 0.06, RAD - 0.06), z - grueso - 0.025, z - grueso, 'techo_int' if PANO and f == PF + 1 else 'roble')
     if f <= PISOS:
         inter.caja(-GX + 0.05, GX - 0.05, -GY + 0.05, GY - 0.05, z, z + 0.012, 'parquet')
 # baranda de vidrio con pasamanos
@@ -378,9 +385,9 @@ for f in range(1, PISOS + 1):
             if lado == 3: mo.caja(u - 0.03, u + 0.03, -GY - 0.08, -GY + 0.04, z0, z1, 'aluminio')
     mo.cinta([(GX + 0.08, -GY - 0.08), (GX + 0.08, GY + 0.08), (-GX - 0.08, GY + 0.08), (-GX - 0.08, -GY - 0.08)], z0, z0 + 0.09, 'aluminio')
     # interior: núcleo, tabiques entre unidades, cielorraso con luces
-    inter.caja(-4.5, 4.5, -3.6, 3.6, z0, z1, 'revoque')
-    inter.caja(-0.12, 0.12, 3.6, GY - 0.3, z0, z1, 'revoque'); inter.caja(-0.12, 0.12, -GY + 0.3, -3.6, z0, z1, 'revoque')
-    inter.caja(4.5, GX - 0.3, -0.12, 0.12, z0, z1, 'revoque'); inter.caja(-GX + 0.3, -4.5, -0.12, 0.12, z0, z1, 'revoque')
+    inter.caja(-4.5, 4.5, -3.6, 3.6, z0, z1, MURO)
+    inter.caja(-0.12, 0.12, 3.6, GY - 0.3, z0, z1, MURO); inter.caja(-0.12, 0.12, -GY + 0.3, -3.6, z0, z1, MURO)
+    inter.caja(4.5, GX - 0.3, -0.12, 0.12, z0, z1, MURO); inter.caja(-GX + 0.3, -4.5, -0.12, 0.12, z0, z1, MURO)
     inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_int')
     for u, (sx, sy) in UNIDADES.items():
         prendida = random.random() < 0.55
