@@ -375,7 +375,7 @@ def amueblar(sx, sy, z0, z1):
     for (x, y, r) in ((8.5, 9.1, -math.pi / 2), (8.5, 10.1, -math.pi / 2), (10.3, 9.1, math.pi / 2), (10.3, 10.1, math.pi / 2)):
         P('dining_chair_02', x, y, rot=r, grupo='comedor')
     P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7, piso=False)
-    P('modern_wooden_cabinet', 8.35, 6.65, rot=math.pi / 2, grupo='aparador')
+    P('modern_wooden_cabinet', 8.35, 6.75, rot=math.pi / 2, grupo='aparador')
     # balcón
     P('outdoor_table_chair_set_01', 11.5, GY + 1.1, z=zp(PF), rot=0.0)
     for k in range(3):
