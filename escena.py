@@ -285,12 +285,12 @@ def modelo(mid):
             for c in o.bound_box:
                 w = o.matrix_world @ Vector(c); mn = Vector(map(min, mn, w)); mx = Vector(map(max, mx, w))
     col.instance_offset = ((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z)
-    MOD[mid] = (col, mx.z - mn.z, max(mx.x - mn.x, mx.y - mn.y)); return MOD[mid]
+    MOD[mid] = (col, mx.z - mn.z, max(mx.x - mn.x, mx.y - mn.y), mx.x - mn.x, mx.y - mn.y); return MOD[mid]
 
 def poner(mid, x, y, z=0.0, rot=None, alto=None, escala=1.0):
     d = modelo(mid)
     if not d: return None
-    col, h, ancho = d
+    col, h, ancho = d[:3]
     e = bpy.data.objects.new(mid, None); e.instance_type = 'COLLECTION'; e.instance_collection = col
     e.location = (x, y, z); e.rotation_euler[2] = random.uniform(0, 6.283) if rot is None else rot
     k = (alto / h) if alto else escala; e.scale = (k, k, k)
@@ -298,13 +298,47 @@ def poner(mid, x, y, z=0.0, rot=None, alto=None, escala=1.0):
 
 MURO = 'techo_int' if PANO else 'revoque'
 
+HUELLAS = []  # (nombre, x0, x1, y0, y1, grupo) en coordenadas locales de la unidad, para el control de choques
+
+def huella(nombre, x, y, dx, dy, rot, grupo=None):
+    c, s_ = abs(math.cos(rot)), abs(math.sin(rot))
+    w, d = dx * c + dy * s_, dx * s_ + dy * c
+    HUELLAS.append((nombre, x - w / 2, x + w / 2, y - d / 2, y + d / 2, grupo))
+
+def control_choques(cam, muros):
+    """Frena el render si dos muebles se tocan, si no queda paso o si algo pisa un tabique o la cámara.
+    Muebles del mismo grupo (mesa y sus sillas, sofá y su mesa) pueden estar cerca pero nunca superponerse."""
+    def sep(a, b):
+        gx = max(a[1], b[1]) - min(a[2], b[2]); gy = max(a[3], b[3]) - min(a[4], b[4])
+        return max(gx, gy) if (gx > 0 or gy > 0) else min(gx, gy)
+    malos = []
+    for i, a in enumerate(HUELLAS):
+        for b in HUELLAS[i + 1:]:
+            d = sep(a, b)
+            minimo = 0.05 if (a[5] and a[5] == b[5]) else 0.6
+            if d < minimo: malos.append(f'{a[0]} y {b[0]}: {d:.2f} m (mínimo {minimo})')
+        for (mn, m) in muros:
+            d = sep(a, (mn,) + m + (None,))
+            if d < 0.03: malos.append(f'{a[0]} pisa {mn}: {d:.2f} m')
+        cx, cy = cam
+        d = math.hypot(max(a[1] - cx, 0, cx - a[2]), max(a[3] - cy, 0, cy - a[4]))
+        if d < 0.3: malos.append(f'{a[0]} a {d:.2f} m de la cámara')
+    for m in malos: print('CHOQUE', m)
+    if malos: raise SystemExit('control de choques: ' + str(len(malos)) + ' problemas, no se renderiza')
+    print('control de choques OK:', len(HUELLAS), 'muebles')
+
 def amueblar(sx, sy, z0, z1):
     """Estar comedor de la unidad de la panorámica, con muebles reales de Poly Haven."""
-    def P(mid, x, y, z=None, rot=0.0, alto=None, escala=1.0):
+    HUELLAS.clear()
+    def P(mid, x, y, z=None, rot=0.0, alto=None, escala=1.0, grupo=None, piso=True, k=1.0):
         # rot en coordenadas locales de la unidad; se espeja según el cuadrante
         r = rot if sx > 0 else math.pi - rot
         r = r if sy > 0 else -r
-        return poner(mid, sx * x, sy * y, z0 if z is None else z, r, alto, escala)
+        e = poner(mid, sx * x, sy * y, z0 if z is None else z, r, alto, escala)
+        d = MOD.get(mid)
+        if e and d and piso and z is None:
+            huella(mid, x, y, d[3] * e.scale[0] * k, d[4] * e.scale[0] * k, rot, grupo)  # k<1: plantas, cuenta la maceta y no el follaje
+        return e
     # tabiques del estar: dormitorios al costado, suite y pasillo atrás
     inter.caja(*sorted((sx * 7.88, sx * 8.0)), *sorted((sy * 5.4, sy * (GY - 0.1))), z0, z1, MURO)
     inter.caja(*sorted((sx * 4.5, sx * (GX - 0.1))), *sorted((sy * 5.28, sy * 5.4)), z0, z1, MURO)
@@ -317,32 +351,37 @@ def amueblar(sx, sy, z0, z1):
     def B(x0, x1, y0, y1, za, zb, mat):
         a, b = sorted((sx * x0, sx * x1)); c, d = sorted((sy * y0, sy * y1))
         inter.caja(a, b, c, d, z0 + za, z0 + zb, mat)
-    B(11.0, 13.4, 6.05, 6.95, 0.0, 0.08, 'bronce')
+    B(11.0, 13.4, 6.05, 6.95, 0.0, 0.08, 'bronce'); HUELLAS.append(('sofá', 11.0, 13.4, 6.05, 6.95, 'living'))
     B(11.0, 13.4, 6.05, 6.95, 0.08, 0.42, 'boucle')
     B(11.0, 13.4, 6.05, 6.3, 0.42, 0.78, 'boucle')
     B(11.0, 11.22, 6.3, 6.95, 0.42, 0.6, 'boucle'); B(13.18, 13.4, 6.3, 6.95, 0.42, 0.6, 'boucle')
     B(11.55, 12.85, 7.45, 8.15, 0.0, 0.06, 'bronce'); B(11.55, 12.85, 7.45, 8.15, 0.06, 0.36, 'travertino')
-    P('modern_arm_chair_01', 12.2, 9.15, rot=math.pi)
-    P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75)
-    P('side_table_01', 13.9, 6.3)
-    P('pachira_aquatica_01', 14.3, 5.95, alto=2.1)
-    P('potted_plant_02', 14.4, 10.4, alto=1.3)
+    HUELLAS.append(('mesa ratona', 11.55, 12.85, 7.45, 8.15, 'living'))
+    P('modern_arm_chair_01', 12.2, 9.15, rot=math.pi, grupo='living')
+    P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75, grupo='living')
+    P('side_table_01', 13.9, 6.3, grupo='living')
+    P('pachira_aquatica_01', 14.3, 5.95, alto=2.1, grupo='living', k=0.4)
+    P('potted_plant_02', 14.4, 10.4, alto=1.3, grupo='living', k=0.4)
     # comedor junto al tabique
     # mesa de roble macizo a medida, patas de bronce oscuro
     xa, xb = sorted((sx * 8.95, sx * 9.85)); ya, yb = sorted((sy * 8.6, sy * 10.6))
     inter.caja(xa, xb, ya, yb, z0 + 0.71, z0 + 0.755, 'roble')
+    HUELLAS.append(('mesa comedor', 8.95, 9.85, 8.6, 10.6, 'comedor'))
     for (lx, ly) in ((8.98, 8.63), (9.76, 8.63), (8.98, 10.51), (9.76, 10.51)):
         qa, qb = sorted((sx * lx, sx * (lx + 0.06))); ra, rb = sorted((sy * ly, sy * (ly + 0.06)))
         inter.caja(qa, qb, ra, rb, z0, z0 + 0.71, 'bronce')
     for (x, y, r) in ((8.5, 9.1, -math.pi / 2), (8.5, 10.1, -math.pi / 2), (10.3, 9.1, math.pi / 2), (10.3, 10.1, math.pi / 2)):
-        P('dining_chair_02', x, y, rot=r)
-    P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7)
-    P('modern_wooden_cabinet', 8.35, 7.4, rot=math.pi / 2)
-    P('potted_plant_01', 8.5, 6.0, alto=0.9)
+        P('dining_chair_02', x, y, rot=r, grupo='comedor')
+    P('modern_ceiling_lamp_01', 9.4, 9.6, z=z1 - 0.7, alto=0.7, piso=False)
+    P('modern_wooden_cabinet', 8.35, 7.2, rot=math.pi / 2, grupo='aparador')
+    P('potted_plant_01', 8.5, 6.0, alto=0.9, grupo='aparador', k=0.5)
     # balcón
     P('outdoor_table_chair_set_01', 11.5, GY + 1.1, z=zp(PF), rot=0.0)
     for k in range(3):
         P('planter_box_01', GX + 1.4, 2.5 + k * 2.6, z=zp(PF), rot=math.pi / 2)
+    # nada se toca, queda paso y nada pisa tabiques, vidrio ni la cámara: si falla, no se renderiza
+    control_choques((11.2, 8.3), [('tabique dormitorios', 7.88, 8.0, 5.4, GY - 0.1), ('tabique suite', 4.5, GX - 0.1, 5.28, 5.4),
+                                  ('vidrio lateral', GX, GX + 0.2, 0.0, GY), ('vidrio frente', 0.0, GX, GY, GY + 0.2)])
     # luz cálida suave de cielorraso para equilibrar con el exterior
     ld = bpy.data.lights.new('estar', 'AREA'); ld.shape = 'RECTANGLE'; ld.size = 5.5; ld.size_y = 4.0
     ld.energy = 320; ld.color = (1.0, 0.93, 0.84)
