@@ -226,6 +226,69 @@ cm = MAT['cortina']; p = cm.node_tree.nodes['Principled BSDF']
 p.inputs['Subsurface Weight'].default_value = 0.0
 p.inputs['Transmission Weight'].default_value = 0.45
 
+# ---------------------------------------------------------------- interiorismo: un estilo por unidad
+pbr('nogal', 'american_walnut_veneer', 1.4, (0.95, 0.9, 0.85), bump=0.05)
+pbr('roble_gris', 'grey_oak_veneer_01', 1.4, (1.0, 1.0, 1.0), bump=0.05)
+pbr('roble_claro', 'oak_veneer_01', 1.4, (1.0, 0.95, 0.88), bump=0.05)
+pbr('piso_nogal', 'american_walnut_veneer', 3.0, (0.72, 0.66, 0.6), rug=0.42, bump=0.05)
+pbr('piso_gris', 'grey_oak_veneer_01', 3.0, (0.95, 0.95, 0.95), rug=0.5, bump=0.05)
+pbr('microcemento', 'smooth_concrete_floor', 3.0, (1.08, 0.98, 0.86), rug=0.5, bump=0.04)
+pbr('marmol', 'marble_01', 1.2, (1.0, 1.0, 1.0), rug=0.12, bump=0.0)
+pbr('marmol_oscuro', 'marble_01', 1.2, (0.2, 0.19, 0.18), rug=0.1, bump=0.0)
+pbr('piedra_gris', 'marble_01', 1.4, (0.42, 0.42, 0.43), rug=0.35, bump=0.0)
+pbr('travertino_m', 'marble_01', 1.6, (0.95, 0.84, 0.7), rug=0.45, bump=0.0)
+pbr('cuero', 'brown_leather', 0.6, (1.0, 1.0, 1.0), rug=0.45, bump=0.3, bump_dist=0.003)
+pbr('terciopelo', 'velour_velvet', 0.5, (0.1, 0.16, 0.14), rug=0.75, bump=0.3, bump_dist=0.003, solo_relieve=True)
+pbr('lino_blanco', 'rough_linen', 0.8, (0.86, 0.84, 0.8), rug=0.9, bump=0.3, bump_dist=0.003, solo_relieve=True)
+pbr('lino_arena', 'rough_linen', 0.8, (0.72, 0.62, 0.5), rug=0.9, bump=0.3, bump_dist=0.003, solo_relieve=True)
+pbr('lino_gris', 'rough_linen', 0.8, (0.42, 0.41, 0.39), rug=0.9, bump=0.3, bump_dist=0.003, solo_relieve=True)
+pbr('lana_gris', 'wool_boucle', 0.3, (0.52, 0.5, 0.47), rug=0.95, bump=0.6, bump_dist=0.004, solo_relieve=True)
+pbr('azulejo_blanco', 'long_white_tiles', 1.2, (1.0, 1.0, 1.0), rug=0.15, bump=0.2)
+pbr('azulejo_arena', 'long_white_tiles', 1.2, (1.05, 0.95, 0.82), rug=0.2, bump=0.2)
+pbr('azulejo_marmol', 'marble_tiles', 1.6, (0.9, 0.9, 0.9), rug=0.15, bump=0.1)
+pbr('azulejo_gris', 'grey_tiles', 1.4, (1.0, 1.0, 1.0), rug=0.3, bump=0.2)
+pbr('pared_c', 'white_plaster_02', 2.0, (1.02, 0.94, 0.83), bump=0.12)
+liso('laca_blanca', (0.78, 0.77, 0.74), 0.35)
+liso('laca_negra', (0.02, 0.02, 0.02), 0.35, coat=0.3)
+liso('laca_salvia', (0.28, 0.33, 0.27), 0.45)
+liso('laca_arena', (0.6, 0.52, 0.42), 0.45)
+liso('acero', (0.62, 0.62, 0.6), 0.22, 1.0)
+liso('negro_mate', (0.03, 0.03, 0.03), 0.45, 0.6)
+liso('ceramica', (0.86, 0.86, 0.84), 0.08, coat=0.5)
+liso('espejo', (0.92, 0.92, 0.92), 0.0, 1.0)
+liso('terracota', (0.5, 0.22, 0.13), 0.8)
+liso('pantalla', (0.012, 0.012, 0.014), 0.06)
+liso('vitro', (0.01, 0.01, 0.01), 0.05, coat=1.0)
+liso('colchon', (0.85, 0.84, 0.8), 0.9)
+liso('pantalla_luz', (0.9, 0.85, 0.75), 0.8, 0, (1.0, 0.78, 0.52), 3.0)
+liso('pared_a', (0.80, 0.78, 0.74), 0.85)
+liso('pared_b', (0.50, 0.46, 0.41), 0.85)
+liso('pared_d', (0.72, 0.71, 0.67), 0.85)
+vidrio('vidrio_ducha', (0.9, 0.94, 0.93), 0.08)
+
+def obra(nombre, c1, c2, c3, escala=1.2):
+    """Cuadro abstracto: campos de color planos, como una pintura de autor."""
+    m = bpy.data.materials.new(nombre); nt, o = nodos(m); N_ = nt.nodes; L = nt.links
+    p = N_.new('ShaderNodeBsdfPrincipled'); L.new(p.outputs[0], o.inputs[0]); p.inputs['Roughness'].default_value = 0.85
+    tc = N_.new('ShaderNodeTexCoord'); no = N_.new('ShaderNodeTexNoise')
+    no.inputs['Scale'].default_value = escala; no.inputs['Detail'].default_value = 1.5
+    no.inputs['Distortion'].default_value = 1.2
+    L.new(tc.outputs['Object'], no.inputs['Vector'])
+    cr = N_.new('ShaderNodeValToRGB'); r = cr.color_ramp; r.interpolation = 'CONSTANT'
+    r.elements[0].position = 0.0; r.elements[0].color = (*c1, 1)
+    r.elements[1].position = 0.48; r.elements[1].color = (*c2, 1)
+    e = r.elements.new(0.6); e.color = (*c3, 1)
+    L.new(no.outputs['Fac'], cr.inputs['Fac']); L.new(cr.outputs['Color'], p.inputs['Base Color'])
+    MAT[nombre] = m; return m
+
+obra('obra_a', (0.78, 0.74, 0.66), (0.42, 0.33, 0.24), (0.12, 0.11, 0.1))
+obra('obra_b', (0.05, 0.05, 0.05), (0.35, 0.22, 0.12), (0.62, 0.58, 0.5))
+obra('obra_c', (0.82, 0.74, 0.6), (0.55, 0.24, 0.13), (0.2, 0.26, 0.32))
+obra('obra_d', (0.7, 0.69, 0.64), (0.25, 0.28, 0.22), (0.06, 0.06, 0.06))
+liso('libro_a', (0.62, 0.55, 0.45), 0.7)
+liso('libro_b', (0.16, 0.2, 0.22), 0.7)
+liso('libro_c', (0.48, 0.2, 0.12), 0.7)
+
 # ---------------------------------------------------------------- malla acumulada
 class Malla:
     def __init__(s): s.v = []; s.f = []; s.m = []; s.mats = []
@@ -337,6 +400,10 @@ def control_choques(cam, muros):
     if malos: raise SystemExit('control de choques: ' + str(len(malos)) + ' problemas, no se renderiza')
     print('control de choques OK:', len(HUELLAS), 'muebles')
 
+# generador de unidades completas (tabiques, ambientes y muebles por estilo)
+_aqui = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else os.getcwd()
+exec(open(os.path.join(_aqui, 'unidad.py'), encoding='utf-8').read())
+
 def amueblar(sx, sy, z0, z1):
     """Estar comedor de la unidad de la panorámica, con muebles reales de Poly Haven."""
     HUELLAS.clear()
@@ -424,8 +491,10 @@ def amueblar(sx, sy, z0, z1):
     ld.energy = 320; ld.color = (1.0, 0.93, 0.84)
     lo = bpy.data.objects.new('estar', ld); lo.location = (sx * 11.5, sy * 8.2, z1 - 0.05); S.collection.objects.link(lo)
 
-PF = int(PANO[:-1]) if PANO else 0
-PU = PANO[-1] if PANO else ''
+PUNI = PANO.split(':')[0] if PANO else ''
+PAMB = (PANO.split(':')[1].split(',') if ':' in PANO else ['estar']) if PANO else []
+PF = int(PUNI[:-1]) if PANO else 0
+PU = PUNI[-1] if PANO else ''
 
 ARBOLES = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', 'tree_small_02']
 def arbol(x, y, alto=None, cual=None):
@@ -470,11 +539,13 @@ for f in range(1, PISOS + 1):
             if lado == 3: mo.caja(u - 0.03, u + 0.03, -GY - 0.08, -GY + 0.04, z0, z1, 'aluminio')
     mo.cinta([(GX + 0.08, -GY - 0.08), (GX + 0.08, GY + 0.08), (-GX - 0.08, GY + 0.08), (-GX - 0.08, -GY - 0.08)], z0, z0 + 0.09, 'aluminio')
     # interior: núcleo, tabiques entre unidades, cielorraso con luces
-    inter.caja(-4.5, 4.5, -3.6, 3.6, z0, z1, MURO)
-    inter.caja(-0.12, 0.12, 3.6, GY - 0.3, z0, z1, MURO); inter.caja(-0.12, 0.12, -GY + 0.3, -3.6, z0, z1, MURO)
-    inter.caja(4.5, GX - 0.3, -0.12, 0.12, z0, z1, MURO); inter.caja(-GX + 0.3, -4.5, -0.12, 0.12, z0, z1, MURO)
+    inter.caja(-4, 4, -4, 4, z0, z1, MURO)
+    inter.caja(-0.12, 0.12, 4, GY - 0.04, z0, z1, MURO); inter.caja(-0.12, 0.12, -GY + 0.04, -4, z0, z1, MURO)
+    inter.caja(4, GX - 0.04, -0.12, 0.12, z0, z1, MURO); inter.caja(-GX + 0.04, -4, -0.12, 0.12, z0, z1, MURO)
     inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_int')
     for u, (sx, sy) in UNIDADES.items():
+        if PANO and f == PF and u == PU:
+            unidad_completa(f, u, sx, sy, z0, z1); continue
         prendida = random.random() < 0.55
         for k in range(6):
             lx = sx * random.uniform(2.0, GX - 1.2); ly = sy * random.uniform(1.5, GY - 1.0)
@@ -491,8 +562,6 @@ for f in range(1, PISOS + 1):
                 else:
                     c = sx * random.uniform(1.5 + ancho / 2, GX - ancho / 2 - 0.3); y = sy * (GY - 0.35)
                     cort.caja(c - ancho / 2, c + ancho / 2, y - 0.02, y + 0.02, z0 + 0.05, z1 - 0.05, 'cortina')
-        if PANO and f == PF and u == PU:
-            amueblar(sx, sy, z0, z1); continue
         # muebles reales en algunas unidades, mirando a la ventana
         if random.random() < 0.6:
             mx_ = sx * random.uniform(5, 11); my_ = sy * (GY - 2.6)
@@ -512,7 +581,7 @@ vd.cinta([(GX - 1.2, -GY + 1.2), (GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-
 for (x, y) in ((GX - 1.2, GY - 1.2), (-GX + 1.2, GY - 1.2), (-GX + 1.2, -GY + 1.2), (GX - 1.2, -GY + 1.2)):
     t.caja(x - 0.5, x + 0.5, y - 0.5, y + 0.5, 0, PB - LOSA, 'piedra')
 inter.caja(-GX + 1.3, GX - 1.3, -GY + 1.3, GY - 1.3, 0.0, 0.16, 'porcelanato')
-inter.caja(-4.5, 4.5, -3.6, 3.6, 0.16, PB - LOSA, 'roble')
+inter.caja(-4, 4, -4, 4, 0.16, PB - LOSA, 'roble')
 inter.caja(-3, 3, 4.6, 5.6, 0.16, 1.1, 'piedra')
 for k in range(10):
     luces.prisma(rrect(-10 + k * 2.2, 7.5, 0.12, 0.12, 0.1, 4), PB - LOSA - 0.05, PB - LOSA - 0.04, 'luz')
@@ -748,7 +817,11 @@ for _ in range(600):
 
 # ---------------------------------------------------------------- crear objetos
 t.crear('torre', bisel=0.02); vd.crear('vidrios'); bar.crear('barandas'); mo.crear('metal')
-inter.crear('interiores'); luces.crear('luces'); cort.crear('cortinas'); g.crear('suelo'); vec.crear('vecinos', bisel=0.015); vv.crear('vecinos_vidrio')
+inter.crear('interiores'); _r = redondos.crear('torneados')
+for _p in _r.data.polygons: _p.use_smooth = True
+try: _r.data.set_sharp_from_angle(angle=0.7)
+except Exception: pass
+luces.crear('luces'); cort.crear('cortinas'); g.crear('suelo'); vec.crear('vecinos', bisel=0.015); vv.crear('vecinos_vidrio')
 bpy.context.view_layer.layer_collection.children['LIB'].exclude = True
 
 # ---------------------------------------------------------------- cámara en órbita
@@ -822,12 +895,21 @@ if PANO:
         cd.panorama_type = 'EQUIRECTANGULAR'
     except Exception:
         S.cycles.panorama_type = 'EQUIRECTANGULAR'
-    cam.location = (sxp * 11.2, syp * 8.3, zp(PF) + 1.55)
-    # el centro de la imagen mira a la esquina vidriada
-    cam.rotation_euler = (math.pi / 2, 0, math.atan2(syp * (GY - 8.3), sxp * (GX - 11.2)) - math.pi / 2)
     S.render.resolution_x = 4096; S.render.resolution_y = 2048; S.render.resolution_percentage = 100
-    t0 = time.time(); S.render.filepath = os.path.join(OUT, f'pano-{PANO}.jpg')
-    bpy.ops.render.render(write_still=True); print(f'PANO {PANO} en {time.time() - t0:.1f} s', flush=True)
+    json.dump(ficha_json(PF, PU), open(os.path.join(OUT, f'ficha-{PUNI}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    if os.environ.get('CORNISA_ARMAR'):
+        print('ARMADO OK'); sys.exit(0)
+    PRUEBA = os.environ.get('CORNISA_PRUEBA')
+    if PRUEBA:
+        S.render.resolution_x, S.render.resolution_y = 1024, 512; S.cycles.samples = int(PRUEBA)
+    for amb in PAMB:
+        cx, cy = AMB[amb]['cam']
+        zc = zp(PF) + 1.55 if amb == 'balcon' else UC['z'] + 1.55
+        cam.location = (sxp * cx, syp * cy, zc)
+        # el centro de la imagen mira siempre al frente local (+y de la unidad), espejado según el cuadrante
+        cam.rotation_euler = (math.pi / 2, 0, math.atan2(syp, 0) - math.pi / 2)
+        t0 = time.time(); S.render.filepath = os.path.join(OUT, f'pano-{PUNI}-{amb}.jpg')
+        bpy.ops.render.render(write_still=True); print(f'PANO {PUNI} {amb} en {time.time() - t0:.1f} s', flush=True)
     sys.exit(0)
 for i in CUADROS:
     t0 = time.time(); poner_cam(i); S.render.filepath = os.path.join(OUT, f'c{i:03d}.jpg')

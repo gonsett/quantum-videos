@@ -6,14 +6,18 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'assets'
 TEX = ['leafy_grass', 'asphalt_02', 'concrete_pavement', 'rectangular_paving', 'white_plaster_02',
        'white_sandstone_blocks_02', 'white_oak_veneer', 'herringbone_parquet', 'smooth_concrete_floor',
        'wood_floor_deck', 'grey_roof_tiles', 'concrete_tile_facade', 'exterior_wall_cladding',
-       'stacked_stone_wall', 'rough_linen', 'wool_boucle', 'large_grey_tiles', 'brown_mud_leaves_01']
+       'stacked_stone_wall', 'rough_linen', 'wool_boucle', 'large_grey_tiles', 'brown_mud_leaves_01',
+       'american_walnut_veneer', 'grey_oak_veneer_01', 'oak_veneer_01', 'marble_01', 'brown_leather',
+       'long_white_tiles', 'marble_tiles', 'grey_tiles', 'velour_velvet']
 MOD = ['island_tree_01', 'island_tree_02', 'island_tree_03', 'jacaranda_tree', 'tree_small_02',
        'shrub_01', 'shrub_02', 'shrub_03', 'shrub_04', 'potted_plant_01', 'potted_plant_02', 'potted_plant_04',
        'planter_box_01', 'street_lamp_01', 'outdoor_table_chair_set_01', 'modular_street_seating',
        'sofa_03', 'sofa_02', 'modern_arm_chair_01', 'modern_coffee_table_01', 'modern_coffee_table_02',
        'dining_table', 'dining_chair_02', 'modern_ceiling_lamp_01', 'modern_wooden_cabinet',
        'side_table_01', 'throw_pillows_01', 'mid_century_lounge_chair', 'ceramic_vase_03',
-       'standing_picture_frame_01', 'pachira_aquatica_01', 'covered_car', 'painted_wooden_bench']
+       'standing_picture_frame_01', 'pachira_aquatica_01', 'covered_car', 'painted_wooden_bench',
+       'ceramic_vase_01', 'ceramic_vase_02', 'ceramic_vase_04', 'coffee_table_round_01',
+       'standing_picture_frame_02', 'wicker_basket_02', 'Ottoman_01', 'hanging_picture_frame_01']
 HDRI = 'qwantani_late_afternoon_puresky'
 MAPS = {'Diffuse': 'diff', 'nor_gl': 'nor', 'Rough': 'rough', 'AO': 'ao', 'Displacement': 'disp'}
 
@@ -42,6 +46,8 @@ for t in TEX:
             trabajos.append((d[k]['2k']['jpg']['url'], f'{OUT}/tex/{t}/{n}.jpg'))
 for m in MOD:
     d = api(m)
+    if '1k' not in d.get('gltf', {}):
+        print('sin gltf 1k, se saltea', m); continue
     g = d['gltf']['1k']['gltf']
     trabajos.append((g['url'], f'{OUT}/mod/{m}/{m}.gltf'))
     for rel, v in g['include'].items():
