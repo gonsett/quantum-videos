@@ -61,7 +61,7 @@ luz("fill",orb(2.6,a_-1.0,1.4),70,(0.7,0.8,1),2.5)
 luz("rimoro",orb(2.4,a_+math.pi-0.6,2.2),1100,(1,0.68,0.32),0.8)
 luz("rim2",orb(2.4,a_+math.pi+0.6,1.8),800,(1,0.74,0.42),0.8)
 luz("pantalla",(DX+0.05,-0.30,1.12),25,(0.6,0.75,1),0.5,tgt=(0,-0.1,1.1))
-bpy.ops.mesh.primitive_plane_add(size=1); bg=bpy.context.object; bg.scale=(9,4,1)
+bpy.ops.mesh.primitive_plane_add(size=1); bg=bpy.context.object; bg.scale=(18,5,1)
 bm=bpy.data.materials.new("fondo"); bm.use_nodes=True; nt=bm.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF'])
 em=nt.nodes.new('ShaderNodeEmission'); g=nt.nodes.new('ShaderNodeTexGradient'); g.gradient_type='SPHERICAL'
 tc=nt.nodes.new('ShaderNodeTexCoord'); mp=nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(1.3,3,1)
@@ -76,5 +76,5 @@ f_=max(0.0,-math.sin(a_)); cam.location=orb(3.4-0.3*f_,a_,1.05+1.9*f_**1.5); cam
 cam.data.dof.use_dof=True; cam.data.dof.focus_object=piv; cam.data.dof.aperture_fstop=4
 sc.camera=cam
 r_=sc.render; r_.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=SAMP; sc.cycles.use_denoising=True
-r_.resolution_x=RES; r_.resolution_y=RES; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'
+r_.resolution_x=int(os.environ.get('RESX',RES)); r_.resolution_y=RES; cam.data.sensor_fit='VERTICAL'; cam.data.sensor_height=36; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'
 r_.filepath=OUT+NAME+".png"; bpy.ops.render.render(write_still=True)

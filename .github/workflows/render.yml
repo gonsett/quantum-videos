@@ -18,7 +18,7 @@ jobs:
           export OUT=$PWD/out/
           for i in $(seq ${{ matrix.j }} 20 89); do
             n=$(printf "g%03d" $((i+1)))
-            ./blender-4.5.9-linux-x64/blender -b -P escena.py -- $PWD/personaje.glb $((i*4)) $n 1440 64 2>&1 | grep -E "Saved|Error" || true
+            RESX=2560 ./blender-4.5.9-linux-x64/blender -b -P escena.py -- $PWD/personaje.glb $((i*4)) $n 1440 64 2>&1 | grep -E "Saved|Error" || true
           done
           ls out
       - uses: actions/upload-artifact@v4
