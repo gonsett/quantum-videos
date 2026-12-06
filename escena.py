@@ -897,6 +897,7 @@ if PANO:
     except Exception:
         S.cycles.panorama_type = 'EQUIRECTANGULAR'
     S.render.resolution_x = 4096; S.render.resolution_y = 2048; S.render.resolution_percentage = 100
+    C.adaptive_threshold = 0.04   # medido: 32 muestras/0.02 = 10,5 min por vista; con limpieza OIDN alcanza menos
     S.view_settings.exposure = {'A': -0.05, 'D': -0.4}.get(UC['estilo']['letra'], 0.15)   # estilos claros: sin quemar blancos
     json.dump(ficha_json(PF, PU), open(os.path.join(OUT, f'ficha-{PUNI}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if os.environ.get('CORNISA_ARMAR'):
