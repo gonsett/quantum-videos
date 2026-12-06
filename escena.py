@@ -90,7 +90,7 @@ def nodos(m):
     m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     o = nt.nodes.new('ShaderNodeOutputMaterial'); return nt, o
 
-def pbr(nombre, tex, escala=2.0, tinte=(1, 1, 1), rug=None, bump=0.25, metal=0.0, bump_dist=0.02):
+def pbr(nombre, tex, escala=2.0, tinte=(1, 1, 1), rug=None, bump=0.25, metal=0.0, bump_dist=0.02, solo_relieve=False):
     m = bpy.data.materials.new(nombre); nt, o = nodos(m); N_ = nt.nodes; L = nt.links
     p = N_.new('ShaderNodeBsdfPrincipled'); L.new(p.outputs[0], o.inputs[0])
     tc = N_.new('ShaderNodeTexCoord'); mp = N_.new('ShaderNodeMapping')
@@ -105,7 +105,8 @@ def pbr(nombre, tex, escala=2.0, tinte=(1, 1, 1), rug=None, bump=0.25, metal=0.0
             t.image.colorspace_settings.name = 'Non-Color'
         t.projection = 'BOX'; t.projection_blend = 0.3
         L.new(mp.outputs['Vector'], t.inputs['Vector']); return t
-    d = img('diff')
+    # solo_relieve: de la textura se toma el relieve y la rugosidad; el color es liso (telas sin estampado)
+    d = None if solo_relieve else img('diff')
     if d:
         mx = N_.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'
         mx.inputs['Factor'].default_value = 1.0
@@ -191,15 +192,19 @@ pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
 pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), rug=0.52, bump=0.05)
 pbr('deck', 'wood_floor_deck', 2.0, (0.66, 0.58, 0.5), bump=0.2)
 pbr('teja', 'grey_roof_tiles', 1.6, (0.36, 0.35, 0.35), rug=0.6, bump=0.5)
+pbr('teja_roja', 'grey_roof_tiles', 1.6, (1.25, 0.62, 0.44), rug=0.6, bump=0.5)
+pbr('teja_negra', 'grey_roof_tiles', 1.6, (0.2, 0.2, 0.21), rug=0.45, bump=0.5)
+pbr('revoque_arena', 'white_plaster_02', 2.0, (1.1, 0.98, 0.82), bump=0.12)
+pbr('seto', 'leafy_grass', 0.9, (0.32, 0.46, 0.24), rug=0.9, bump=0.9)
 pbr('hormigon', 'smooth_concrete_floor', 2.5, (0.97, 0.96, 0.93), rug=0.42, bump=0.06)
 pbr('porcelanato', 'large_grey_tiles', 2.4, (0.95, 0.93, 0.9), bump=0.05)
 pbr('fachada_vecina', 'concrete_tile_facade', 3.0, (0.92, 0.9, 0.86), bump=0.15)
 pbr('madera_vecina', 'exterior_wall_cladding', 2.0, (0.8, 0.68, 0.55), bump=0.2)
 pbr('piedra_borde', 'stacked_stone_wall', 1.5, (0.8, 0.78, 0.74), bump=0.5)
 pbr('cantero', 'brown_mud_leaves_01', 2.0, (0.6, 0.55, 0.5), bump=0.4)
-pbr('lino', 'rough_linen', 0.8, (0.92, 0.89, 0.84), bump=0.05)
-pbr('boucle', 'wool_boucle', 0.35, (0.95, 0.91, 0.84), rug=0.95, bump=0.6, bump_dist=0.004)
-pbr('lana_oscura', 'wool_boucle', 0.3, (0.42, 0.33, 0.27), rug=0.95, bump=0.6, bump_dist=0.004)
+pbr('lino', 'rough_linen', 0.8, (0.72, 0.62, 0.49), rug=0.9, bump=0.3, bump_dist=0.003, solo_relieve=True)
+pbr('boucle', 'wool_boucle', 0.35, (0.84, 0.79, 0.71), rug=0.95, bump=0.6, bump_dist=0.004, solo_relieve=True)
+pbr('lana_oscura', 'wool_boucle', 0.3, (0.3, 0.22, 0.17), rug=0.95, bump=0.6, bump_dist=0.004, solo_relieve=True)
 liso('travertino', (0.80, 0.74, 0.65), 0.55)
 vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
 liso('vidrio_vecino', (0.035, 0.04, 0.045), 0.04)  # opaco: de afuera, de día, una ventana se lee oscura con el cielo reflejado
@@ -389,7 +394,7 @@ def amueblar(sx, sy, z0, z1):
     ob = mm.crear('mesa ratona', bisel=0.008)
     for p in ob.data.polygons: p.use_smooth = p.area < 0.05
     HUELLAS.append(('mesa ratona', 11.7, 12.7, 7.3, 8.3, 'living'))
-    P('ceramic_vase_03', 12.05, 7.72, z=z0 + 0.36, alto=0.26, piso=False)
+    P('ceramic_vase_03', 12.05, 7.72, z=z0 + 0.36, alto=0.34, piso=False)
     P('modern_arm_chair_01', 12.2, 9.15, rot=math.pi, grupo='living')
     P('mid_century_lounge_chair', 14.0, 9.4, rot=math.pi * 0.75, grupo='living')
     P('side_table_01', 10.65, 6.5, grupo='living')
@@ -623,7 +628,8 @@ def casa(cx, cy, rot=0, tipo=0):
     """Casa de barrio cerrado con su lote: frente al sur, pileta y deck atrás, entrada de adoquín y seto."""
     w, d = random.uniform(10, 13.5), random.uniform(9, 11.5)
     x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2
-    muro = random.choice(['revoque_casa', 'revoque_casa', 'revoque_calido'])
+    muro = random.choice(['revoque_casa', 'revoque_casa', 'revoque_calido', 'revoque_arena'])
+    cerca = math.hypot(cx, cy) < 420     # de cerca se ve todo; de lejos alcanza con la silueta
     if tipo == 0:   # moderna: planta baja vidriada, planta alta volada con revestimiento, losas finas
         vec.caja(x0, x1, y0, y1, 0, 3.0, muro)
         ventana(x0 + 1.2, x1 - 3.2, y0 - 0.03, y0 + 0.03, 0.15, 2.7, int((w - 4.4) / 1.4) or 1)
@@ -651,7 +657,7 @@ def casa(cx, cy, rot=0, tipo=0):
             ventana(xs - 0.03, xs + 0.03, y0 + 2.0, y0 + 3.6, 3.4, 5.0, 1)
         vec.cara([(x0, y0, hz), (x0, cy, hz + r - .2), (x0, y1, hz)], muro)
         vec.cara([(x1, y1, hz), (x1, cy, hz + r - .2), (x1, y0, hz)], muro)
-        techo(vec, x0 - 0.5, x1 + 0.5, y0 - 0.7, y1 + 0.7, hz - 0.15, r + 0.15, 0.22, 'teja')
+        techo(vec, x0 - 0.5, x1 + 0.5, y0 - 0.7, y1 + 0.7, hz - 0.15, r + 0.15, 0.22, random.choice(['teja', 'teja_roja', 'teja_roja', 'teja_negra']))
         ch = x0 + random.uniform(1.5, w - 2.5)
         vec.caja(ch, ch + 0.8, cy + 0.6, cy + 1.4, hz, hz + r + 0.9, 'piedra')
         vec.caja(ch - 0.08, ch + 0.88, cy + 0.52, cy + 1.48, hz + r + 0.9, hz + r + 1.02, 'hormigon')
@@ -664,7 +670,12 @@ def casa(cx, cy, rot=0, tipo=0):
     g.caja(px - pw / 2 - 1.2, px + pw / 2 + 1.2, py - pd / 2 - 1.2, py + pd / 2 + 1.2, 0.03, 0.07, 'vereda')
     g.caja(px - pw / 2, px + pw / 2, py - pd / 2, py + pd / 2, 0.07, 0.075, 'pileta')
     g.caja(x0 + 0.5, x1 - 0.5, y1, y1 + 2.0, 0.03, 0.18, 'deck')
-    for k in range(7):
+    # cercos vivos entre lotes: separan las casas y le dan la trama de barrio
+    g.caja(cx - 11, cx - 10.4, y0 - 5, y1 + 8.5, 0.03, 1.9, 'seto')
+    g.caja(cx - 11, cx + 11, y1 + 8.4, y1 + 9.0, 0.03, 1.9, 'seto')
+    if cerca and random.random() < 0.65:
+        poner('covered_car', ex, y0 - 3.4, 0, math.pi / 2)
+    for k in range(7 if cerca else 0):
         xs = cx - 10 + k * 3.3
         if abs(xs - ex) > 2.2: poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), xs, y0 - 5.6, 0, None, random.uniform(1.1, 1.6))
     if random.random() < 0.8:
@@ -686,8 +697,8 @@ for _ in range(900):
     if y > -380 and abs(x) < 600: continue
     poner(rs.choice(ARBOLES), x, y, 0, rs.uniform(0, 6.283), rs.uniform(9, 16))
 # casas: manzanas al sur y frente al agua hacia el este y el oeste
-for gx in range(-560, 561, 26):
-    for gy in (-128, -156, -220, -248, -282, -320, -350):
+for gx in range(-820, 821, 26):
+    for gy in (-128, -156, -220, -248, -282, -320, -350, -388, -416, -452, -480, -518, -546, -584):
         if abs(gx) < 40 and gy > -130: continue
         if (gx, gy) in ((-10, -128),): continue
         if random.random() < 0.82 and not (-145 < gx < 175 and gy > -125):
@@ -724,9 +735,10 @@ for x in range(-1380, 1381, 9):
     if abs(x) < 9: continue
     y = 38 + 4 * math.sin(x / 37.0) + 2.5 * math.sin(x / 13.0 + 1) - 7
     if random.random() < 0.8: arbol(x + random.uniform(-2, 2), y + random.uniform(-2, 2), random.uniform(6, 12))
-for _ in range(1400):
+for _ in range(500):
     x = random.uniform(-900, 900); y = random.uniform(-700, 25)
     if -80 < x < 80 and -70 < y < 35: continue
+    if abs(x) < 830 and -600 < y < -110: continue   # las manzanas ya tienen sus árboles por lote
     arbol(x, y, random.uniform(7, 14))
 for _ in range(600):
     x = random.uniform(-1400, 1400); y = random.uniform(615, 720)
