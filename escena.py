@@ -206,7 +206,7 @@ pbr('lino', 'rough_linen', 0.8, (0.72, 0.62, 0.49), rug=0.9, bump=0.3, bump_dist
 pbr('boucle', 'wool_boucle', 0.35, (0.84, 0.79, 0.71), rug=0.95, bump=0.6, bump_dist=0.004, solo_relieve=True)
 pbr('lana_oscura', 'wool_boucle', 0.3, (0.3, 0.22, 0.17), rug=0.95, bump=0.6, bump_dist=0.004, solo_relieve=True)
 liso('travertino', (0.80, 0.74, 0.65), 0.55)
-vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
+vidrio('vidrio', (0.80, 0.87, 0.86), 0.025 if PANO else 0.11)   # adentro, el reflejo del cuarto tapaba la vista real
 liso('vidrio_vecino', (0.035, 0.04, 0.045), 0.04)  # opaco: de afuera, de día, una ventana se lee oscura con el cielo reflejado
 vidrio('baranda', (0.86, 0.92, 0.92), 0.06)
 liso('aluminio', (0.12, 0.11, 0.10), 0.35, 0.8)
