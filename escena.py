@@ -189,7 +189,7 @@ pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
 pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
 pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), rug=0.52, bump=0.05)
 pbr('deck', 'wood_floor_deck', 2.0, (0.66, 0.58, 0.5), bump=0.2)
-pbr('teja', 'grey_roof_tiles', 2.2, (0.72, 0.7, 0.68), bump=0.4)
+pbr('teja', 'grey_roof_tiles', 1.6, (0.36, 0.35, 0.35), rug=0.6, bump=0.5)
 pbr('hormigon', 'smooth_concrete_floor', 2.5, (0.97, 0.96, 0.93), rug=0.42, bump=0.06)
 pbr('porcelanato', 'large_grey_tiles', 2.4, (0.95, 0.93, 0.9), bump=0.05)
 pbr('fachada_vecina', 'concrete_tile_facade', 3.0, (0.92, 0.9, 0.86), bump=0.15)
@@ -213,6 +213,7 @@ liso('cortina', (0.9, 0.87, 0.82), 0.9)
 liso('pintura_vial', (0.95, 0.95, 0.92), 0.5)
 liso('cordon', (0.75, 0.74, 0.72), 0.7)
 liso('oscuro', (0.03, 0.03, 0.03), 0.6)
+liso('pileta', (0.18, 0.52, 0.56), 0.04, coat=1.0)
 agua()
 # cortina translúcida
 cm = MAT['cortina']; p = cm.node_tree.nodes['Principled BSDF']
@@ -352,6 +353,9 @@ def amueblar(sx, sy, z0, z1):
     # living hacia la esquina vidriada
     # sofá de bouclé tapizado: cada pieza es un volumen con cantos redondeados y sombreado suave,
     # almohadones separados por su costura, zócalo de bronce retirado y almohadones sueltos de lino
+    def B(x0, x1, y0, y1, za, zb, mat):
+        a, b = sorted((sx * x0, sx * x1)); c, d = sorted((sy * y0, sy * y1))
+        inter.caja(a, b, c, d, z0 + za, z0 + zb, mat)
     def blando(x0, x1, y0, y1, za, zb, mat, r, giro=0.0, incl=0.0):
         cx, cy = sx * (x0 + x1) / 2, sy * (y0 + y1) / 2
         hx, hy, hz = abs(x1 - x0) / 2, abs(y1 - y0) / 2, (zb - za) / 2
@@ -585,26 +589,85 @@ def condominio(cx, cy, hx, hy, pisos, estilo=0):
     vec.caja(cx - hx - 0.5, cx + hx + 0.5, cy - hy - 0.5, cy + hy + 0.5, 0, 1.0 + pisos * hp - hp + hp, mat_muro) if False else None
     vec.caja(cx - hx + 1, cx + hx - 1, cy - hy + 1, cy + hy - 1, 0, (pisos - 1) * hp + 1.0 + hp - 0.3, mat_muro)
 
+def techo(m, x0, x1, y0, y1, hz, r, esp, mat):
+    """Techo a dos aguas con espesor real: faldones, cielorraso del alero, frentes y cabeceras."""
+    cy = (y0 + y1) / 2; e = esp
+    m.cara([(x0, y0, hz), (x1, y0, hz), (x1, cy, hz + r), (x0, cy, hz + r)], mat)
+    m.cara([(x1, y1, hz), (x0, y1, hz), (x0, cy, hz + r), (x1, cy, hz + r)], mat)
+    m.cara([(x0, cy, hz + r - e), (x1, cy, hz + r - e), (x1, y0, hz - e), (x0, y0, hz - e)], 'revoque')
+    m.cara([(x1, cy, hz + r - e), (x0, cy, hz + r - e), (x0, y1, hz - e), (x1, y1, hz - e)], 'revoque')
+    for (ya, za) in ((y0, hz), (y1, hz)):
+        m.cara([(x0, ya, za), (x0, ya, za - e), (x1, ya, za - e), (x1, ya, za)], 'oscuro')
+    for x in (x0, x1):
+        m.cara([(x, y0, hz), (x, y0, hz - e), (x, cy, hz + r - e), (x, cy, hz + r)], 'oscuro')
+        m.cara([(x, cy, hz + r), (x, cy, hz + r - e), (x, y1, hz - e), (x, y1, hz)], 'oscuro')
+
+def ventana(x0, x1, y0, y1, z0, z1, partes=1):
+    """Paño vidriado con marco y parantes de aluminio negro; sirve para fachadas en x o en y."""
+    vv.caja(x0, x1, y0, y1, z0, z1, 'vidrio_vecino')
+    en_x = abs(x1 - x0) > abs(y1 - y0)
+    m = 0.06; sal = 0.04
+    if en_x:
+        ya, yb = y0 - sal, y1 + sal
+        vec.caja(x0 - m, x1 + m, ya, yb, z0 - m, z0, 'aluminio'); vec.caja(x0 - m, x1 + m, ya, yb, z1, z1 + m, 'aluminio')
+        for k in range(partes + 1):
+            x = x0 + (x1 - x0) * k / partes; vec.caja(x - m / 2, x + m / 2, ya, yb, z0, z1, 'aluminio')
+    else:
+        xa, xb = x0 - sal, x1 + sal
+        vec.caja(xa, xb, y0 - m, y1 + m, z0 - m, z0, 'aluminio'); vec.caja(xa, xb, y0 - m, y1 + m, z1, z1 + m, 'aluminio')
+        for k in range(partes + 1):
+            y = y0 + (y1 - y0) * k / partes; vec.caja(xa, xb, y - m / 2, y + m / 2, z0, z1, 'aluminio')
+
 def casa(cx, cy, rot=0, tipo=0):
-    w, d = random.uniform(9, 13), random.uniform(10, 14)
-    if rot: w, d = d, w
-    if tipo == 0:   # moderna de dos plantas, techo plano
-        vec.caja(cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0, 3.2, 'revoque')
-        vec.caja(cx - w / 2 - 0.6, cx + w / 2 + 0.6, cy - d / 2 - 0.6, cy + d / 2 + 0.6, 3.2, 3.5, 'blanco')
-        vec.caja(cx - w / 2 + 1, cx + w / 2 - 0.5, cy - d / 2 + 0.5, cy + d / 2 - 1.5, 3.5, 6.4, random.choice(['madera_vecina', 'revoque', 'fachada_vecina']))
-        vec.caja(cx - w / 2 + 0.7, cx + w / 2 - 0.2, cy - d / 2 + 0.2, cy + d / 2 - 1.2, 6.4, 6.65, 'blanco')
-        vv.caja(cx - w / 2 + 1.5, cx + w / 2 - 1.5, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 0.2, 2.9, 'vidrio_vecino')
-        vv.caja(cx - w / 2 + 1.8, cx + w / 2 - 1.2, cy - d / 2 + 0.48, cy - d / 2 + 0.52, 3.8, 6.1, 'vidrio_vecino')
-    else:           # techo a dos aguas de tejas
-        vec.caja(cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2, 0, 5.6, random.choice(['revoque', 'revoque_calido']))
-        hz = 5.6; r = 3.0
-        vec.cara([(cx - w / 2 - .5, cy - d / 2 - .5, hz), (cx + w / 2 + .5, cy - d / 2 - .5, hz), (cx + w / 2 + .5, cy, hz + r), (cx - w / 2 - .5, cy, hz + r)], 'teja')
-        vec.cara([(cx + w / 2 + .5, cy + d / 2 + .5, hz), (cx - w / 2 - .5, cy + d / 2 + .5, hz), (cx - w / 2 - .5, cy, hz + r), (cx + w / 2 + .5, cy, hz + r)], 'teja')
-        vec.cara([(cx - w / 2, cy - d / 2, hz), (cx - w / 2, cy, hz + r - .3), (cx - w / 2, cy + d / 2, hz)], 'revoque')
-        vec.cara([(cx + w / 2, cy + d / 2, hz), (cx + w / 2, cy, hz + r - .3), (cx + w / 2, cy - d / 2, hz)], 'revoque')
-        vv.caja(cx - w / 2 + 1.2, cx + w / 2 - 1.2, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 0.3, 2.6, 'vidrio_vecino')
-        vv.caja(cx - w / 2 + 2, cx + w / 2 - 2, cy - d / 2 - 0.02, cy - d / 2 + 0.02, 3.2, 5.0, 'vidrio_vecino')
-    g.caja(cx - w / 2 - 4, cx + w / 2 + 4, cy - d / 2 - 5, cy + d / 2 + 4, 0.0, 0.03, 'pasto')
+    """Casa de barrio cerrado con su lote: frente al sur, pileta y deck atrás, entrada de adoquín y seto."""
+    w, d = random.uniform(10, 13.5), random.uniform(9, 11.5)
+    x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2
+    muro = random.choice(['revoque', 'revoque', 'revoque_calido'])
+    if tipo == 0:   # moderna: planta baja vidriada, planta alta volada con revestimiento, losas finas
+        vec.caja(x0, x1, y0, y1, 0, 3.0, muro)
+        ventana(x0 + 1.2, x1 - 3.2, y0 - 0.03, y0 + 0.03, 0.15, 2.7, int((w - 4.4) / 1.4) or 1)
+        ventana(x0 + 1.5, x1 - 1.5, y1 - 0.03, y1 + 0.03, 0.15, 2.7, int((w - 3) / 1.6) or 1)
+        vec.caja(x1 - 2.8, x1 - 0.4, y0 - 0.04, y0 + 0.02, 0.0, 2.5, 'oscuro')          # portón
+        vec.caja(x0 - 0.4, x1 + 0.4, y0 - 0.9, y1 + 0.4, 3.0, 3.28, 'revoque')
+        ua, ub = x0 + random.uniform(0.6, 2.0), x1 - random.uniform(0.3, 1.0)
+        vec.caja(ua, ub, y0 + 0.6, y1 - 0.4, 3.28, 6.1, random.choice(['madera_vecina', muro, 'fachada_vecina']))
+        ventana(ua + 0.8, ub - 0.8, y0 + 0.57, y0 + 0.63, 3.7, 5.7, int((ub - ua - 1.6) / 1.5) or 1)
+        ventana(ub - 0.03, ub + 0.03, y0 + 1.6, y1 - 1.6, 3.7, 5.7, 2)
+        vec.caja(ua - 0.35, ub + 0.35, y0 + 0.25, y1 - 0.05, 6.1, 6.32, 'revoque')
+        vec.caja(ua + 1.0, ua + 2.2, y1 - 2.4, y1 - 1.2, 6.32, 6.9, 'fachada_vecina')    # sala de máquinas
+    else:           # clásica: muros blancos, techo de pizarra con alero, chimenea
+        hz = 5.7; r = random.uniform(2.4, 3.2)
+        vec.caja(x0, x1, y0, y1, 0, hz, muro)
+        for (xa, xb) in ((x0 + 1.0, x0 + 2.8), (x1 - 2.8, x1 - 1.0)):
+            ventana(xa, xb, y0 - 0.03, y0 + 0.03, 0.5, 2.5, 2)
+            ventana(xa + 0.2, xb - 0.2, y0 - 0.03, y0 + 0.03, 3.4, 5.0, 2)
+        vec.caja(cx - 0.6, cx + 0.6, y0 - 0.05, y0 + 0.01, 0.0, 2.4, 'madera_vecina')    # puerta
+        vec.caja(cx - 1.4, cx + 1.4, y0 - 1.6, y0, 2.7, 2.9, 'revoque')                  # galería de entrada
+        for xx in (cx - 1.3, cx + 1.2):
+            vec.caja(xx, xx + 0.12, y0 - 1.55, y0 - 1.43, 0.0, 2.7, 'aluminio')
+        ventana(x0 + 1.2, x1 - 1.2, y1 - 0.03, y1 + 0.03, 0.15, 2.7, int((w - 2.4) / 1.4) or 1)
+        for xs in (x0, x1):
+            ventana(xs - 0.03, xs + 0.03, y0 + 2.0, y0 + 3.6, 3.4, 5.0, 1)
+        vec.cara([(x0, y0, hz), (x0, cy, hz + r - .2), (x0, y1, hz)], muro)
+        vec.cara([(x1, y1, hz), (x1, cy, hz + r - .2), (x1, y0, hz)], muro)
+        techo(vec, x0 - 0.5, x1 + 0.5, y0 - 0.7, y1 + 0.7, hz - 0.15, r + 0.15, 0.22, 'teja')
+        ch = x0 + random.uniform(1.5, w - 2.5)
+        vec.caja(ch, ch + 0.8, cy + 0.6, cy + 1.4, hz, hz + r + 0.9, 'piedra')
+        vec.caja(ch - 0.08, ch + 0.88, cy + 0.52, cy + 1.48, hz + r + 0.9, hz + r + 1.02, 'hormigon')
+    # el lote: césped propio, entrada, pileta con solárium de piedra y deck, seto al frente y árbol al fondo
+    g.caja(cx - 11, cx + 11, y0 - 6, y1 + 9, 0.0, 0.03, 'pasto')
+    ex = x1 - 1.6 if tipo == 0 else cx
+    g.caja(ex - 1.5, ex + 1.5, y0 - 6, y0 - (0.9 if tipo == 0 else 1.6), 0.03, 0.05, 'adoquin')
+    pw, pd = random.uniform(7, 9.5), random.uniform(3.2, 4.2)
+    px = cx + random.uniform(-w / 2 + pw / 2, w / 2 - pw / 2); py = y1 + 2.2 + pd / 2
+    g.caja(px - pw / 2 - 1.2, px + pw / 2 + 1.2, py - pd / 2 - 1.2, py + pd / 2 + 1.2, 0.03, 0.07, 'vereda')
+    g.caja(px - pw / 2, px + pw / 2, py - pd / 2, py + pd / 2, 0.07, 0.075, 'pileta')
+    g.caja(x0 + 0.5, x1 - 0.5, y1, y1 + 2.0, 0.03, 0.18, 'deck')
+    for k in range(7):
+        xs = cx - 10 + k * 3.3
+        if abs(xs - ex) > 2.2: poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), xs, y0 - 5.6, 0, None, random.uniform(1.1, 1.6))
+    if random.random() < 0.8:
+        arbol(cx + random.choice((-8.5, 8.5)), y1 + random.uniform(4, 7.5), random.uniform(7, 11))
 
 # torres vecinas (más bajas, para que la nuestra sea la protagonista)
 condominio(78, 2, 14, 10, 8, 0)
