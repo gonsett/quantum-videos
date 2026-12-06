@@ -21,6 +21,55 @@ ESTILOS = {
               alfombra='lana_gris', puerta='roble_gris', placard='roble_gris', obra='obra_d', d2='escritorio', d3='doble'),
 }
 
+
+# Cada unidad de la torre es única: el estilo base se alterna por piso y, dentro de cada estilo,
+# cada unidad lleva su propia combinación de telas, alfombra, manta, cuadro, laca, herrajes y armado
+# de dormitorios. El piso 6 queda como se aprobó (variante base). Determinista: misma torre en cada render.
+VARIA = {
+    'A': dict(tela=['boucle', 'lino_blanco', 'lino_arena'], alfombra=['boucle', 'lino', 'lino_arena'],
+              manta=['lino', 'terracota', 'lana_gris'], mueble=['laca_blanca', 'laca_salvia', 'roble'],
+              obra=['obra_a', 'obra_c', 'obra_d'], metal=['bronce', 'negro_mate'], ropa2=['lino_blanco', 'lino_arena']),
+    'B': dict(tela=['terciopelo', 'cuero', 'lana_oscura'], alfombra=['lana_oscura', 'lana_gris'],
+              manta=['terciopelo', 'lana_oscura', 'terracota'], mueble=['laca_negra', 'nogal'],
+              obra=['obra_b', 'obra_d', 'obra_a'], metal=['bronce', 'acero'], ropa2=['lino_blanco', 'lino_gris']),
+    'C': dict(tela=['lino_arena', 'lino_blanco', 'boucle'], alfombra=['lino_arena', 'lino', 'boucle'],
+              manta=['terracota', 'lino', 'lana_gris'], mueble=['laca_arena', 'laca_salvia', 'roble_claro'],
+              obra=['obra_c', 'obra_a', 'obra_b'], metal=['bronce', 'negro_mate'], ropa2=['lino_arena', 'lino_blanco']),
+    'D': dict(tela=['lana_gris', 'lino_gris', 'boucle'], alfombra=['lana_gris', 'lino', 'lana_oscura'],
+              manta=['lana_oscura', 'terracota', 'lino'], mueble=['roble_gris', 'laca_negra', 'laca_salvia'],
+              obra=['obra_d', 'obra_a', 'obra_c'], metal=['negro_mate', 'acero'], ropa2=['lino_gris', 'lino_blanco']),
+}
+DORM = [('butaca', 'dos camas'), ('escritorio', 'doble'), ('butaca', 'escritorio'), ('escritorio', 'dos camas'), ('butaca', 'doble')]
+
+
+def _letra(f, u):
+    return 'ABCD'[('ABCD'.index(u) + (f - 6)) % 4]
+
+
+def _variantes():
+    import random
+    out = {}
+    for L in 'ABCD':
+        base = ESTILOS[L]
+        claves = list(VARIA[L])
+        unis = sorted([(f, u) for f in range(1, 11) for u in 'ABCD' if _letra(f, u) == L], key=lambda x: (x[0] != 6, x))
+        vistos = []
+        for n, (f, u) in enumerate(unis):
+            if f == 6:
+                v = {k: base[k] for k in claves}; v['d2'], v['d3'] = base['d2'], base['d3']
+            else:
+                rng = random.Random(f * 131 + ord(u) * 7 + ord(L))
+                while True:
+                    v = {k: rng.choice(VARIA[L][k]) for k in claves}
+                    v['d2'], v['d3'] = rng.choice(DORM)
+                    # distinta de todas las anteriores en al menos 3 rasgos
+                    if all(sum(v[k] != w[k] for k in v) >= 3 for w in vistos): break
+            vistos.append(v); out[(f, u)] = v
+    return out
+
+
+VARIANTE = _variantes()
+
 # ambientes: rectángulo nominal (a ejes de tabique), interior libre, cámara, si tiene vidrio, nombre
 AMB = {
     'estar':     dict(nombre='Estar comedor', r=(8, 15, 5.4, 11), i=(8.05, 14.95, 5.45, 10.95), cam=(11.0, 7.9), vidrio=True),
@@ -664,8 +713,8 @@ def control_unidad():
 
 
 def unidad_completa(f, u, sx, sy, z0, z1):
-    letra = 'ABCD'[('ABCD'.index(u) + (f - 6)) % 4]
-    E = dict(ESTILOS[letra]); E['letra'] = letra
+    letra = _letra(f, u)
+    E = dict(ESTILOS[letra]); E.update(VARIANTE[(f, u)]); E['letra'] = letra
     HUELLAS.clear(); ZONAS.clear()
     UC.update(sx=sx, sy=sy, z=z0 + 0.006, alto=z1 - (z0 + 0.006), zb=zp(f), estilo=E)
     UC['amb'] = 'estar'; obra_gruesa(E); luces_unidad()
