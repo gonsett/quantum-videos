@@ -678,8 +678,10 @@ def casa(cx, cy, rot=0, tipo=0):
     for k in range(7 if cerca else 0):
         xs = cx - 10 + k * 3.3
         if abs(xs - ex) > 2.2: poner(random.choice(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04']), xs, y0 - 5.6, 0, None, random.uniform(1.1, 1.6))
-    if random.random() < 0.8:
-        arbol(cx + random.choice((-8.5, 8.5)), y1 + random.uniform(4, 7.5), random.uniform(7, 11))
+    # copa atrás siempre y árbol de vereda al frente: el barrio se ve verde, no un mar de techos
+    arbol(cx + random.choice((-8.5, 8.5)), y1 + random.uniform(4, 7.5), random.uniform(8, 12))
+    if random.random() < 0.75:
+        arbol(cx + random.choice((-7.5, 7.5)), y0 - 7.5, random.uniform(7, 10))
 
 # torres vecinas (más bajas, para que la nuestra sea la protagonista)
 condominio(78, 2, 14, 10, 8, 0)
