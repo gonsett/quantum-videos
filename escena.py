@@ -48,7 +48,7 @@ box("cuello",(DX-0.13,-0.30,0.95),(0.04,0.03,0.34),MET,0.006)
 box("monitor",(DX-0.1,-0.30,1.12),(0.03,0.82,0.48),MET,0.006)
 box("panel",(DX-0.084,-0.30,1.12),(0.002,0.79,0.45),SCR,0)
 box("teclado",(DX+0.15,-0.30,0.772),(0.15,0.44,0.018),MET,0.004)
-bpy.ops.mesh.primitive_plane_add(size=40); fl=bpy.context.object; fl.data.materials.append(mat("piso",(0.012,0.011,0.01,1),0,0.3))
+bpy.ops.mesh.primitive_plane_add(size=40); fl=bpy.context.object; fl.data.materials.append(mat("piso",(0.012,0.011,0.01,1),0,0.5))
 w=bpy.data.worlds.new("w"); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(0.004,0.004,0.005,1)
 def luz(n,loc,e,col,size,tgt=(0,-0.1,0.8)):
     L=bpy.data.lights.new(n,'AREA'); L.energy=e; L.color=col; L.size=size; o=bpy.data.objects.new(n,L); C.objects.link(o); o.location=loc
@@ -56,7 +56,7 @@ def luz(n,loc,e,col,size,tgt=(0,-0.1,0.8)):
 piv_loc=Vector((-0.2,-0.1,0.75)); a_=math.radians(ANG)
 def orb(r,ang,z): return (piv_loc.x+r*math.sin(ang), piv_loc.y-r*math.cos(ang), z)
 # luces atadas a la cámara: key siempre de frente, rims dorados atrás
-luz("key",orb(2.6,a_+0.7,3.0),300,(1,0.88,0.74),1.6)
+luz("key",orb(2.6,a_+0.7,3.0),170,(1,0.88,0.74),1.6)
 luz("fill",orb(2.6,a_-1.0,1.4),70,(0.7,0.8,1),2.5)
 luz("rimoro",orb(2.4,a_+math.pi-0.6,2.2),1100,(1,0.68,0.32),0.8)
 luz("rim2",orb(2.4,a_+math.pi+0.6,1.8),800,(1,0.74,0.42),0.8)
@@ -72,7 +72,7 @@ nt.links.new(em.outputs[0],nt.nodes['Material Output'].inputs[0]); bg.data.mater
 bg.location=(4*math.sin(a_+math.pi)+piv_loc.x, -4*math.cos(a_+math.pi)+piv_loc.y, 1.4); bg.rotation_euler=(math.pi/2,0,a_)
 piv=bpy.data.objects.new("piv",None); C.objects.link(piv); piv.location=piv_loc
 cam=bpy.data.objects.new("cam",bpy.data.cameras.new("cam")); C.objects.link(cam); cam.data.lens=45
-cam.location=orb(3.4,a_,1.05); cam.rotation_euler=(piv.location-cam.location).to_track_quat('-Z','Y').to_euler()
+f_=max(0.0,-math.sin(a_)); cam.location=orb(3.4-0.3*f_,a_,1.05+1.9*f_**1.5); cam.rotation_euler=(piv.location-cam.location).to_track_quat('-Z','Y').to_euler()
 cam.data.dof.use_dof=True; cam.data.dof.focus_object=piv; cam.data.dof.aperture_fstop=4
 sc.camera=cam
 r_=sc.render; r_.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=SAMP; sc.cycles.use_denoising=True
