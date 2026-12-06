@@ -3,15 +3,15 @@
 # Las otras unidades son espejos: mundo = (sx*x, sy*y). Alturas relativas al piso terminado del departamento.
 
 ESTILOS = {
-    'A': dict(nombre='Nórdico cálido', piso='parquet', bano_piso='porcelanato', bano='azulejo_blanco', pared='pared_a',
+    'A': dict(nombre='Nórdico cálido', piso='parquet', bano_piso='travertino_m', bano='azulejo_blanco', pared='pared_a',
               madera='roble', mueble='laca_blanca', isla='roble', mesada='marmol', metal='bronce', tela='boucle',
               ropa='lino_blanco', ropa2='lino_blanco', manta='lino', respaldo='boucle', base_cama='boucle',
               alfombra='boucle', puerta='roble', placard='laca_blanca', obra='obra_a', d2='butaca', d3='dos camas'),
-    'B': dict(nombre='Contemporáneo oscuro', piso='piso_nogal', bano_piso='marmol_oscuro', bano='azulejo_marmol', pared='pared_b',
+    'B': dict(nombre='Contemporáneo oscuro', piso='piso_nogal', bano_piso='marmol_oscuro', bano='marmol', pared='pared_b',
               madera='nogal', mueble='laca_negra', isla='nogal', mesada='marmol_oscuro', metal='bronce', tela='terciopelo',
               ropa='lino_gris', ropa2='lino_blanco', manta='terciopelo', respaldo='cuero', base_cama='cuero',
               alfombra='lana_oscura', puerta='nogal', placard='nogal', obra='obra_b', d2='escritorio', d3='escritorio'),
-    'C': dict(nombre='Mediterráneo', piso='microcemento', bano_piso='microcemento', bano='azulejo_arena', pared='pared_c',
+    'C': dict(nombre='Mediterráneo', piso='piso_claro', bano_piso='travertino_m', bano='azulejo_arena', pared='pared_c',
               madera='roble_claro', mueble='laca_arena', isla='travertino_m', mesada='travertino_m', metal='bronce', tela='lino_arena',
               ropa='lino_blanco', ropa2='lino_arena', manta='terracota', respaldo='lino_arena', base_cama='roble_claro',
               alfombra='lino_arena', puerta='roble_claro', placard='roble_claro', obra='obra_c', d2='butaca', d3='doble'),
@@ -355,8 +355,6 @@ def columna(x0, x1, y0, y1, frente, E, grupo, tipo):
 
 def silla(x, y, frente, E, grupo):
     """Silla de comedor: modelo real en el nórdico, a medida en los demás estilos."""
-    if E['letra'] == 'A':
-        return P('dining_chair_02', x, y, frente=frente, grupo=grupo)
     w, d = 0.48, 0.52
     x0, x1, y0, y1 = (x - w / 2, x + w / 2, y - d / 2, y + d / 2) if frente in ('+y', '-y') else (x - d / 2, x + d / 2, y - w / 2, y + w / 2)
     at = OPUESTO[frente]; R, Wd, D = F(x0, x1, y0, y1, frente)
@@ -364,7 +362,7 @@ def silla(x, y, frente, E, grupo):
     pata = E['madera'] if E['letra'] != 'B' else 'bronce'
     for (u, v) in ((0.04, 0.03), (0.04, Wd - 0.065), (D - 0.07, 0.03), (D - 0.07, Wd - 0.065)):
         caja(*R(u, u + 0.035, v, v + 0.035), 0, 0.44, pata)
-    tela = {'B': 'cuero', 'C': 'lino_arena', 'D': 'lana_gris'}[E['letra']]
+    tela = {'A': 'boucle', 'B': 'cuero', 'C': 'lino_arena', 'D': 'lana_gris'}[E['letra']]
     if E['letra'] == 'B':
         blando(*R(0.02, D, 0.0, Wd), 0.42, 0.5, tela, 0.035)
         blando(*R(0.0, 0.07, 0.01, Wd - 0.01), 0.48, 0.9, tela, 0.03, incl=0.08, atras=at)
@@ -396,7 +394,7 @@ def comedor(E):
         caja(x0, x1, y0, y1, 0.72, 0.755, 'roble_gris')
         for (lx, ly) in ((x0 + 0.05, y0 + 0.05), (x1 - 0.09, y0 + 0.05), (x0 + 0.05, y1 - 0.09), (x1 - 0.09, y1 - 0.09)):
             caja(lx, lx + 0.04, ly, ly + 0.04, 0, 0.72, 'negro_mate')
-    d = medida('dining_chair_02')[1] if E['letra'] == 'A' else 0.52
+    d = 0.52
     for y in (7.55, 8.2, 8.85):
         silla(x0 - (d / 2 - 0.1), y, '+x', E, 'comedor')
         silla(x1 + (d / 2 - 0.1), y, '-x', E, 'comedor')
@@ -546,7 +544,7 @@ def escritorio(x0, x1, y0, y1, frente, E, grupo):
     # silla de trabajo, metida a medias bajo la tapa
     fr_silla = OPUESTO[frente]
     a, b, c, d = R(D, D, Wd / 2, Wd / 2)
-    dd = medida('dining_chair_02')[1] if E['letra'] == 'A' else 0.52
+    dd = 0.52
     off = dd / 2 - 0.1
     sx_, sy_ = {'+x': (a + off, c), '-x': (a - off, c), '+y': (a, c + off), '-y': (a, c - off)}[frente]
     silla(sx_, sy_, fr_silla, E, grupo)

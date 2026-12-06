@@ -231,7 +231,7 @@ pbr('nogal', 'american_walnut_veneer', 1.4, (0.95, 0.9, 0.85), bump=0.05)
 pbr('roble_gris', 'grey_oak_veneer_01', 1.4, (1.0, 1.0, 1.0), bump=0.05)
 pbr('roble_claro', 'oak_veneer_01', 1.4, (1.0, 0.95, 0.88), bump=0.05)
 pbr('piso_nogal', 'american_walnut_veneer', 3.0, (0.72, 0.66, 0.6), rug=0.42, bump=0.05)
-pbr('piso_gris', 'grey_oak_veneer_01', 3.0, (0.95, 0.95, 0.95), rug=0.5, bump=0.05)
+pbr('piso_gris', 'grey_oak_veneer_01', 3.0, (0.72, 0.68, 0.62), rug=0.5, bump=0.05)
 pbr('microcemento', 'smooth_concrete_floor', 3.0, (1.08, 0.98, 0.86), rug=0.5, bump=0.04)
 pbr('marmol', 'marble_01', 1.2, (1.0, 1.0, 1.0), rug=0.12, bump=0.0)
 pbr('marmol_oscuro', 'marble_01', 1.2, (0.2, 0.19, 0.18), rug=0.1, bump=0.0)
@@ -247,7 +247,8 @@ pbr('azulejo_blanco', 'long_white_tiles', 1.2, (1.0, 1.0, 1.0), rug=0.15, bump=0
 pbr('azulejo_arena', 'long_white_tiles', 1.2, (1.05, 0.95, 0.82), rug=0.2, bump=0.2)
 pbr('azulejo_marmol', 'marble_tiles', 1.6, (0.9, 0.9, 0.9), rug=0.15, bump=0.1)
 pbr('azulejo_gris', 'grey_tiles', 1.4, (1.0, 1.0, 1.0), rug=0.3, bump=0.2)
-pbr('pared_c', 'white_plaster_02', 2.0, (1.02, 0.94, 0.83), bump=0.12)
+liso('pared_c', (0.86, 0.8, 0.71), 0.85)
+pbr('piso_claro', 'oak_veneer_01', 3.0, (0.98, 0.9, 0.8), rug=0.45, bump=0.05)
 liso('laca_blanca', (0.78, 0.77, 0.74), 0.35)
 liso('laca_negra', (0.02, 0.02, 0.02), 0.35, coat=0.3)
 liso('laca_salvia', (0.28, 0.33, 0.27), 0.45)
@@ -258,7 +259,7 @@ liso('ceramica', (0.86, 0.86, 0.84), 0.08, coat=0.5)
 liso('espejo', (0.92, 0.92, 0.92), 0.0, 1.0)
 liso('terracota', (0.5, 0.22, 0.13), 0.8)
 liso('pantalla', (0.012, 0.012, 0.014), 0.06)
-liso('vitro', (0.01, 0.01, 0.01), 0.05, coat=1.0)
+liso('vitro', (0.015, 0.015, 0.016), 0.28, coat=0.25)
 liso('colchon', (0.85, 0.84, 0.8), 0.9)
 liso('pantalla_luz', (0.9, 0.85, 0.75), 0.8, 0, (1.0, 0.78, 0.52), 3.0)
 liso('pared_a', (0.80, 0.78, 0.74), 0.85)
@@ -896,6 +897,7 @@ if PANO:
     except Exception:
         S.cycles.panorama_type = 'EQUIRECTANGULAR'
     S.render.resolution_x = 4096; S.render.resolution_y = 2048; S.render.resolution_percentage = 100
+    S.view_settings.exposure = {'A': -0.05, 'D': -0.4}.get(UC['estilo']['letra'], 0.15)   # estilos claros: sin quemar blancos
     json.dump(ficha_json(PF, PU), open(os.path.join(OUT, f'ficha-{PUNI}.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     if os.environ.get('CORNISA_ARMAR'):
         print('ARMADO OK'); sys.exit(0)
