@@ -184,7 +184,8 @@ pbr('asfalto', 'asphalt_02', 3.0, (0.55, 0.55, 0.56), bump=0.2)
 pbr('vereda', 'concrete_pavement', 2.0, (0.92, 0.9, 0.86), bump=0.2)
 pbr('adoquin', 'rectangular_paving', 2.2, (0.82, 0.81, 0.79), bump=0.3)
 pbr('revoque', 'white_plaster_02', 2.0, (0.93, 0.91, 0.87), bump=0.12)
-pbr('revoque_calido', 'white_plaster_02', 2.0, (0.86, 0.80, 0.72), bump=0.12)
+pbr('revoque_calido', 'white_plaster_02', 2.0, (1.08, 1.0, 0.88), bump=0.12)
+pbr('revoque_casa', 'white_plaster_02', 2.0, (1.22, 1.2, 1.15), bump=0.12)
 pbr('piedra', 'white_sandstone_blocks_02', 2.4, (0.98, 0.94, 0.88), bump=0.35)
 pbr('roble', 'white_oak_veneer', 1.4, (0.92, 0.82, 0.68), bump=0.05)
 pbr('parquet', 'herringbone_parquet', 2.0, (0.9, 0.8, 0.68), rug=0.52, bump=0.05)
@@ -201,7 +202,7 @@ pbr('boucle', 'wool_boucle', 0.35, (0.95, 0.91, 0.84), rug=0.95, bump=0.6, bump_
 pbr('lana_oscura', 'wool_boucle', 0.3, (0.42, 0.33, 0.27), rug=0.95, bump=0.6, bump_dist=0.004)
 liso('travertino', (0.80, 0.74, 0.65), 0.55)
 vidrio('vidrio', (0.80, 0.87, 0.86), 0.11)
-vidrio('vidrio_vecino', (0.55, 0.62, 0.64), 0.14)
+liso('vidrio_vecino', (0.035, 0.04, 0.045), 0.04)  # opaco: de afuera, de día, una ventana se lee oscura con el cielo reflejado
 vidrio('baranda', (0.86, 0.92, 0.92), 0.06)
 liso('aluminio', (0.12, 0.11, 0.10), 0.35, 0.8)
 liso('bronce', (0.32, 0.24, 0.16), 0.3, 1.0)
@@ -594,8 +595,8 @@ def techo(m, x0, x1, y0, y1, hz, r, esp, mat):
     cy = (y0 + y1) / 2; e = esp
     m.cara([(x0, y0, hz), (x1, y0, hz), (x1, cy, hz + r), (x0, cy, hz + r)], mat)
     m.cara([(x1, y1, hz), (x0, y1, hz), (x0, cy, hz + r), (x1, cy, hz + r)], mat)
-    m.cara([(x0, cy, hz + r - e), (x1, cy, hz + r - e), (x1, y0, hz - e), (x0, y0, hz - e)], 'revoque')
-    m.cara([(x1, cy, hz + r - e), (x0, cy, hz + r - e), (x0, y1, hz - e), (x1, y1, hz - e)], 'revoque')
+    m.cara([(x0, cy, hz + r - e), (x1, cy, hz + r - e), (x1, y0, hz - e), (x0, y0, hz - e)], 'revoque_casa')
+    m.cara([(x1, cy, hz + r - e), (x0, cy, hz + r - e), (x0, y1, hz - e), (x1, y1, hz - e)], 'revoque_casa')
     for (ya, za) in ((y0, hz), (y1, hz)):
         m.cara([(x0, ya, za), (x0, ya, za - e), (x1, ya, za - e), (x1, ya, za)], 'oscuro')
     for x in (x0, x1):
@@ -622,18 +623,18 @@ def casa(cx, cy, rot=0, tipo=0):
     """Casa de barrio cerrado con su lote: frente al sur, pileta y deck atrás, entrada de adoquín y seto."""
     w, d = random.uniform(10, 13.5), random.uniform(9, 11.5)
     x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - d / 2, cy + d / 2
-    muro = random.choice(['revoque', 'revoque', 'revoque_calido'])
+    muro = random.choice(['revoque_casa', 'revoque_casa', 'revoque_calido'])
     if tipo == 0:   # moderna: planta baja vidriada, planta alta volada con revestimiento, losas finas
         vec.caja(x0, x1, y0, y1, 0, 3.0, muro)
         ventana(x0 + 1.2, x1 - 3.2, y0 - 0.03, y0 + 0.03, 0.15, 2.7, int((w - 4.4) / 1.4) or 1)
         ventana(x0 + 1.5, x1 - 1.5, y1 - 0.03, y1 + 0.03, 0.15, 2.7, int((w - 3) / 1.6) or 1)
         vec.caja(x1 - 2.8, x1 - 0.4, y0 - 0.04, y0 + 0.02, 0.0, 2.5, 'oscuro')          # portón
-        vec.caja(x0 - 0.4, x1 + 0.4, y0 - 0.9, y1 + 0.4, 3.0, 3.28, 'revoque')
+        vec.caja(x0 - 0.4, x1 + 0.4, y0 - 0.9, y1 + 0.4, 3.0, 3.28, 'revoque_casa')
         ua, ub = x0 + random.uniform(0.6, 2.0), x1 - random.uniform(0.3, 1.0)
         vec.caja(ua, ub, y0 + 0.6, y1 - 0.4, 3.28, 6.1, random.choice(['madera_vecina', muro, 'fachada_vecina']))
         ventana(ua + 0.8, ub - 0.8, y0 + 0.57, y0 + 0.63, 3.7, 5.7, int((ub - ua - 1.6) / 1.5) or 1)
         ventana(ub - 0.03, ub + 0.03, y0 + 1.6, y1 - 1.6, 3.7, 5.7, 2)
-        vec.caja(ua - 0.35, ub + 0.35, y0 + 0.25, y1 - 0.05, 6.1, 6.32, 'revoque')
+        vec.caja(ua - 0.35, ub + 0.35, y0 + 0.25, y1 - 0.05, 6.1, 6.32, 'revoque_casa')
         vec.caja(ua + 1.0, ua + 2.2, y1 - 2.4, y1 - 1.2, 6.32, 6.9, 'fachada_vecina')    # sala de máquinas
     else:           # clásica: muros blancos, techo de pizarra con alero, chimenea
         hz = 5.7; r = random.uniform(2.4, 3.2)
@@ -642,7 +643,7 @@ def casa(cx, cy, rot=0, tipo=0):
             ventana(xa, xb, y0 - 0.03, y0 + 0.03, 0.5, 2.5, 2)
             ventana(xa + 0.2, xb - 0.2, y0 - 0.03, y0 + 0.03, 3.4, 5.0, 2)
         vec.caja(cx - 0.6, cx + 0.6, y0 - 0.05, y0 + 0.01, 0.0, 2.4, 'madera_vecina')    # puerta
-        vec.caja(cx - 1.4, cx + 1.4, y0 - 1.6, y0, 2.7, 2.9, 'revoque')                  # galería de entrada
+        vec.caja(cx - 1.4, cx + 1.4, y0 - 1.6, y0, 2.7, 2.9, 'revoque_casa')                  # galería de entrada
         for xx in (cx - 1.3, cx + 1.2):
             vec.caja(xx, xx + 0.12, y0 - 1.55, y0 - 1.43, 0.0, 2.7, 'aluminio')
         ventana(x0 + 1.2, x1 - 1.2, y1 - 0.03, y1 + 0.03, 0.15, 2.7, int((w - 2.4) / 1.4) or 1)
