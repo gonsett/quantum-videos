@@ -16,6 +16,7 @@ PCT = int(arg('--pct', '100'))
 MUESTRAS = int(arg('--muestras', '96'))
 POLI = arg('--poligonos')
 GUARDA = arg('--blend')
+NOCHE = arg('--noche') or (json.load(open('params.json')).get('noche') if os.path.exists('params.json') else None)
 PANO = arg('--pano')   # p. ej. 8A: panorámica 360 desde el estar de esa unidad
 random.seed(7)
 
@@ -63,6 +64,17 @@ env.image = bpy.data.images.load(T('cielo.exr'))
 wl.new(tc.outputs['Generated'], mp.inputs['Vector']); wl.new(mp.outputs['Vector'], env.inputs['Vector'])
 wl.new(env.outputs['Color'], bg.inputs['Color']); wl.new(bg.outputs['Background'], wo.inputs['Surface'])
 bg.inputs['Strength'].default_value = 1.0
+if NOCHE:
+    # hora azul: degradé de cielo sin sol, horizonte apenas tibio y cénit azul profundo
+    for l in list(wl):
+        if l.to_node == bg: wl.remove(l)
+    sx_ = wn.new('ShaderNodeSeparateXYZ'); rp = wn.new('ShaderNodeValToRGB')
+    wl.new(tc.outputs['Generated'], sx_.inputs[0]); wl.new(sx_.outputs['Z'], rp.inputs['Fac'])
+    e = rp.color_ramp.elements
+    e[0].position = 0.0; e[0].color = (0.30, 0.16, 0.11, 1)
+    e[1].position = 0.45; e[1].color = (0.010, 0.016, 0.045, 1)
+    m_ = e.new(0.10); m_.color = (0.075, 0.075, 0.15, 1)
+    wl.new(rp.outputs['Color'], bg.inputs['Color'])
 
 # sol: buscar el pixel más brillante del HDRI y rotarlo para que venga del oeste-noroeste
 try:
@@ -214,6 +226,8 @@ liso('bronce', (0.32, 0.24, 0.16), 0.3, 1.0)
 liso('blanco', (0.58, 0.56, 0.52), 0.6)
 liso('techo_int', (0.85, 0.84, 0.8), 0.7)
 liso('luz', (1, 1, 1), 0.5, 0, (1.0, 0.72, 0.42), 28.0)
+liso('luz_unidad', (1, 1, 1), 0.5, 0, (1.0, 0.70, 0.40), 40.0)
+liso('techo_noche', (0.85, 0.84, 0.8), 0.7, 0, (1.0, 0.74, 0.46), 2.2)
 liso('luz_suave', (1, 1, 1), 0.5, 0, (1.0, 0.78, 0.55), 4.0)
 liso('cortina', (0.9, 0.87, 0.82), 0.9)
 liso('pintura_vial', (0.95, 0.95, 0.92), 0.5)
@@ -543,16 +557,17 @@ for f in range(1, PISOS + 1):
     inter.caja(-4, 4, -4, 4, z0, z1, MURO)
     inter.caja(-0.12, 0.12, 4, GY - 0.04, z0, z1, MURO); inter.caja(-0.12, 0.12, -GY + 0.04, -4, z0, z1, MURO)
     inter.caja(4, GX - 0.04, -0.12, 0.12, z0, z1, MURO); inter.caja(-GX + 0.04, -4, -0.12, 0.12, z0, z1, MURO)
-    inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_int')
+    inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_noche' if NOCHE else 'techo_int')
     for u, (sx, sy) in UNIDADES.items():
         if PANO and f == PF and u == PU:
             unidad_completa(f, u, sx, sy, z0, z1); continue
         prendida = random.random() < 0.55
+        if NOCHE: prendida = True
         for k in range(6):
             lx = sx * random.uniform(2.0, GX - 1.2); ly = sy * random.uniform(1.5, GY - 1.0)
             if abs(lx) < 5 and abs(ly) < 4: continue
             if prendida:
-                luces.prisma(rrect(lx, ly, 0.09, 0.09, 0.08, 4), z1 - 0.02, z1 - 0.012, 'luz')
+                luces.prisma(rrect(lx, ly, 0.09, 0.09, 0.08, 4), z1 - 0.02, z1 - 0.012, 'luz_unidad' if NOCHE else 'luz')
         # cortinas en algunos paños
         for lado in ('x', 'y'):
             if random.random() < 0.45:
@@ -880,7 +895,7 @@ mm = ct.nodes.new('CompositorNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1]
 ma = ct.nodes.new('CompositorNodeMath'); ma.operation = 'MULTIPLY'
 ct.links.new(rl.outputs['Mist'], mm.inputs[0]); ct.links.new(mm.outputs[0], ma.inputs[0]); ct.links.new(rl.outputs['Alpha'], ma.inputs[1])
 ct.links.new(ma.outputs[0], mx.inputs[0])
-ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.70, 0.78, 0.86, 1)
+ct.links.new(rl.outputs['Image'], mx.inputs[1]); mx.inputs[2].default_value = (0.035, 0.045, 0.08, 1) if NOCHE else (0.70, 0.78, 0.86, 1)
 ao = ct.nodes.new('CompositorNodeAlphaOver')
 ct.links.new(rl.outputs['Env'], ao.inputs[1]); ct.links.new(mx.outputs[0], ao.inputs[2])
 ct.links.new(ao.outputs[0], co.inputs[0])
@@ -914,6 +929,15 @@ if PANO:
         t0 = time.time(); S.render.filepath = os.path.join(OUT, f'pano-{PUNI}-{amb}.jpg')
         bpy.ops.render.render(write_still=True); print(f'PANO {PUNI} {amb} en {time.time() - t0:.1f} s', flush=True)
     sys.exit(0)
+def emision(nombre, f):
+    for n in bpy.data.materials[nombre].node_tree.nodes:
+        if n.type == 'BSDF_PRINCIPLED': n.inputs['Emission Strength'].default_value = f
+if NOCHE:
+    S.view_settings.exposure = 0.6
 for i in CUADROS:
-    t0 = time.time(); poner_cam(i); S.render.filepath = os.path.join(OUT, f'c{i:03d}.jpg')
-    bpy.ops.render.render(write_still=True); print(f'CUADRO {i} en {time.time() - t0:.1f} s', flush=True)
+    poner_cam(i)
+    for estado, fu, ft in ((('encendida', 40.0, 2.2), ('apagada', 0.0, 0.0)) if NOCHE else ((None, 0, 0),)):
+        t0 = time.time()
+        if estado: emision('luz_unidad', fu); emision('techo_noche', ft)
+        S.render.filepath = os.path.join(OUT, f'c{i:03d}' + (f'-{estado}' if estado else '') + '.jpg')
+        bpy.ops.render.render(write_still=True); print(f'CUADRO {i} {estado or ""} en {time.time() - t0:.1f} s', flush=True)
