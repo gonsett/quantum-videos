@@ -557,7 +557,9 @@ for f in range(1, PISOS + 1):
     inter.caja(-4, 4, -4, 4, z0, z1, MURO)
     inter.caja(-0.12, 0.12, 4, GY - 0.04, z0, z1, MURO); inter.caja(-0.12, 0.12, -GY + 0.04, -4, z0, z1, MURO)
     inter.caja(4, GX - 0.04, -0.12, 0.12, z0, z1, MURO); inter.caja(-GX + 0.04, -4, -0.12, 0.12, z0, z1, MURO)
-    inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, z1 - 0.01, z1, 'techo_noche' if NOCHE else 'techo_int')
+    # el último piso tiene encima la losa gruesa de la azotea (0,9 m): bajar el cielorraso para que no quede adentro
+    zc = min(z1, zp(PISOS + 1) - 0.9 - 0.02) if f == PISOS else z1
+    inter.caja(-GX + 0.1, GX - 0.1, -GY + 0.1, GY - 0.1, zc - 0.01, zc, 'techo_noche' if NOCHE else 'techo_int')
     for u, (sx, sy) in UNIDADES.items():
         if PANO and f == PF and u == PU:
             unidad_completa(f, u, sx, sy, z0, z1); continue
@@ -567,7 +569,7 @@ for f in range(1, PISOS + 1):
             lx = sx * random.uniform(2.0, GX - 1.2); ly = sy * random.uniform(1.5, GY - 1.0)
             if abs(lx) < 5 and abs(ly) < 4: continue
             if prendida:
-                luces.prisma(rrect(lx, ly, 0.09, 0.09, 0.08, 4), z1 - 0.02, z1 - 0.012, 'luz_unidad' if NOCHE else 'luz')
+                luces.prisma(rrect(lx, ly, 0.09, 0.09, 0.08, 4), zc - 0.02, zc - 0.012, 'luz_unidad' if NOCHE else 'luz')
         # cortinas en algunos paños
         for lado in ('x', 'y'):
             if random.random() < 0.45:
@@ -936,7 +938,7 @@ if NOCHE:
     S.view_settings.exposure = 0.6
 for i in CUADROS:
     poner_cam(i)
-    for estado, fu, ft in ((('encendida', 40.0, 2.2), ('apagada', 0.0, 0.0)) if NOCHE else ((None, 0, 0),)):
+    for estado, fu, ft in ((('encendida', 40.0, 2.2), ('apagada', 0.0, 0.10)) if NOCHE else ((None, 0, 0),)):
         t0 = time.time()
         if estado: emision('luz_unidad', fu); emision('techo_noche', ft)
         S.render.filepath = os.path.join(OUT, f'c{i:03d}' + (f'-{estado}' if estado else '') + '.jpg')
